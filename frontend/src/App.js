@@ -1276,9 +1276,7 @@ const Dashboard = () => {
           <div className="empty-state" style={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <div className="loading-spinner" />
           </div>
-        ) : (
-        {/* City View Mode */}
-        {activeTab === 'city' ? (
+        ) : activeTab === 'city' ? (
           <div style={{ 
             position: 'fixed', 
             inset: 0, 
