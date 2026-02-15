@@ -858,9 +858,10 @@ async def create_checkpoint(checkpoint: CheckpointCreate):
         "stats_snapshot": state_snapshot
     }
     
-    # Store in memory and DB
+    # Store in memory and DB (make a copy for DB to avoid _id mutation)
     checkpoints[checkpoint_id] = checkpoint_data
-    await db.checkpoints.insert_one(checkpoint_data)
+    db_doc = dict(checkpoint_data)
+    await db.checkpoints.insert_one(db_doc)
     
     return checkpoint_data
 
