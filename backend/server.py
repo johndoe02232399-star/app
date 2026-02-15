@@ -810,6 +810,116 @@ async def claim_mission_reward(mission_id: str):
         "new_total_xp": 4850
     }
 
+# ==================== CHECKPOINT/STAGING SYSTEM ====================
+
+# Checkpoint storage
+checkpoints: Dict[str, Dict] = {}
+
+class CheckpointCreate(BaseModel):
+    name: str
+    description: str = ""
+    tags: List[str] = []
+
+class CheckpointResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+    timestamp: str
+    state_hash: str
+    tags: List[str]
+    stats_snapshot: Dict[str, Any]
+
+@api_router.post("/checkpoint/create")
+async def create_checkpoint(checkpoint: CheckpointCreate):
+    """Create a conversational checkpoint (like git commit)"""
+    checkpoint_id = f"chk-{str(uuid.uuid4())[:8]}"
+    timestamp = datetime.now(timezone.utc).isoformat()
+    
+    # Capture current state
+    stats = await get_dashboard_stats()
+    state_snapshot = {
+        "equilex": stats.get("equilex", {}),
+        "modmind": stats.get("modmind", {}),
+        "syntax": stats.get("syntax", {}),
+        "gamification": stats.get("gamification", {})
+    }
+    
+    # Create hash of state
+    state_hash = hashlib.md5(json.dumps(state_snapshot, sort_keys=True).encode()).hexdigest()[:12]
+    
+    checkpoint_data = {
+        "id": checkpoint_id,
+        "name": checkpoint.name,
+        "description": checkpoint.description,
+        "timestamp": timestamp,
+        "state_hash": state_hash,
+        "tags": checkpoint.tags,
+        "stats_snapshot": state_snapshot
+    }
+    
+    # Store in memory and DB
+    checkpoints[checkpoint_id] = checkpoint_data
+    await db.checkpoints.insert_one(checkpoint_data)
+    
+    return checkpoint_data
+
+@api_router.get("/checkpoint/list")
+async def list_checkpoints():
+    """List all checkpoints (like git log)"""
+    db_checkpoints = await db.checkpoints.find({}, {"_id": 0}).sort("timestamp", -1).to_list(50)
+    return {"checkpoints": db_checkpoints, "total": len(db_checkpoints)}
+
+@api_router.get("/checkpoint/{checkpoint_id}")
+async def get_checkpoint(checkpoint_id: str):
+    """Get a specific checkpoint (like git show)"""
+    checkpoint = await db.checkpoints.find_one({"id": checkpoint_id}, {"_id": 0})
+    if not checkpoint:
+        return JSONResponse(status_code=404, content={"error": "Checkpoint not found"})
+    return checkpoint
+
+@api_router.post("/checkpoint/diff/{checkpoint_id}")
+async def diff_checkpoint(checkpoint_id: str):
+    """Compare current state to checkpoint (like git diff)"""
+    checkpoint = await db.checkpoints.find_one({"id": checkpoint_id}, {"_id": 0})
+    if not checkpoint:
+        return JSONResponse(status_code=404, content={"error": "Checkpoint not found"})
+    
+    # Get current state
+    current_stats = await get_dashboard_stats()
+    saved_stats = checkpoint.get("stats_snapshot", {})
+    
+    # Calculate differences
+    diffs = []
+    for module in ["equilex", "modmind", "syntax"]:
+        current = current_stats.get(module, {})
+        saved = saved_stats.get(module, {})
+        for key in set(list(current.keys()) + list(saved.keys())):
+            if current.get(key) != saved.get(key):
+                diffs.append({
+                    "module": module,
+                    "field": key,
+                    "was": saved.get(key),
+                    "now": current.get(key)
+                })
+    
+    return {
+        "checkpoint_id": checkpoint_id,
+        "checkpoint_name": checkpoint.get("name"),
+        "created_at": checkpoint.get("timestamp"),
+        "differences": diffs,
+        "has_changes": len(diffs) > 0
+    }
+
+@api_router.delete("/checkpoint/{checkpoint_id}")
+async def delete_checkpoint(checkpoint_id: str):
+    """Delete a checkpoint"""
+    result = await db.checkpoints.delete_one({"id": checkpoint_id})
+    if result.deleted_count == 0:
+        return JSONResponse(status_code=404, content={"error": "Checkpoint not found"})
+    if checkpoint_id in checkpoints:
+        del checkpoints[checkpoint_id]
+    return {"message": "Checkpoint deleted", "id": checkpoint_id}
+
 # ==================== GEMINI AI WRAPPER ====================
 
 # Gemini Chat Models
