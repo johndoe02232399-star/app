@@ -22,6 +22,14 @@ const apiService = {
   pollFileWatcher: () => axios.post(`${API}/filewatcher/poll`),
   processVoiceCommand: (commandText) => axios.post(`${API}/voice/command`, { command_text: commandText }),
   getGamificationStats: () => axios.get(`${API}/gamification/stats`),
+  // Gemini AI endpoints
+  geminiChat: (message, sessionId = null, context = "general") => 
+    axios.post(`${API}/gemini/chat`, { message, session_id: sessionId, context, include_history: true }),
+  geminiAnalyze: (content, analysisType, options = {}) =>
+    axios.post(`${API}/gemini/analyze`, { content, analysis_type: analysisType, options }),
+  geminiQuickAsk: (question) => axios.post(`${API}/gemini/quick-ask?question=${encodeURIComponent(question)}`),
+  getGeminiSession: (sessionId) => axios.get(`${API}/gemini/sessions/${sessionId}`),
+  clearGeminiSession: (sessionId) => axios.delete(`${API}/gemini/sessions/${sessionId}`),
 };
 
 // ==================== Voice Recognition Hook ====================
