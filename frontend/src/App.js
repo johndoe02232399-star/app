@@ -988,7 +988,7 @@ const MobileNav = ({ activeTab, setActiveTab }) => {
     { id: "equilex", icon: Scale, label: "EquiLex" },
     { id: "modmind", icon: Brain, label: "ModMind" },
     { id: "syntax", icon: Code, label: "Syntax" },
-    { id: "voice", icon: Mic, label: "Voice" },
+    { id: "gemini", icon: Zap, label: "AI" },
   ];
 
   return (
@@ -1015,6 +1015,8 @@ const Dashboard = () => {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [detailPanel, setDetailPanel] = useState({ isOpen: false, type: null, data: null });
   const [showVoiceBar, setShowVoiceBar] = useState(true);
+  const [showGeminiChat, setShowGeminiChat] = useState(false);
+  const [geminiContext, setGeminiContext] = useState("general");
 
   const fetchStats = useCallback(async () => {
     try {
@@ -1033,6 +1035,16 @@ const Dashboard = () => {
     return () => clearInterval(interval);
   }, [fetchStats]);
 
+  // Open Gemini chat when tab changes to gemini
+  useEffect(() => {
+    if (activeTab === "gemini") {
+      setShowGeminiChat(true);
+      setGeminiContext("general");
+    } else if (["equilex", "modmind", "syntax"].includes(activeTab)) {
+      setGeminiContext(activeTab);
+    }
+  }, [activeTab]);
+
   const handleViewDetails = (type, data = null) => {
     setDetailPanel({ isOpen: true, type, data });
   };
@@ -1044,7 +1056,6 @@ const Dashboard = () => {
   const handleNavigate = (target) => {
     console.log("Navigating to:", target);
     setActiveTab(target === "home" ? "dashboard" : target);
-    // Could trigger scroll or view change here
   };
 
   const handleVoiceCommand = (action, target) => {
@@ -1052,7 +1063,15 @@ const Dashboard = () => {
     if (action === "refresh") {
       fetchStats();
     }
-    // Handle other commands
+    // Open Gemini for AI commands
+    if (action === "ask_ai" || target === "gemini") {
+      setShowGeminiChat(true);
+    }
+  };
+
+  const openGeminiWithContext = (context) => {
+    setGeminiContext(context);
+    setShowGeminiChat(true);
   };
 
   const gamification = stats?.gamification;
