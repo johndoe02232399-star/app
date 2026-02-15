@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bangers&family=Permanent+Marker&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bangers&family=Permanent+Marker&family=JetBrains+Mono:wght@400;500;600;700&family=Press+Start+2P&family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
   /* Toxic Graffiti Palette */
@@ -9,6 +9,8 @@
   --hot-pink: #FF69B4;
   --electric-purple: #BF00FF;
   --neon-orange: #FF6700;
+  --slot-gold: #FFD700;
+  --jackpot-green: #00FF7F;
   
   /* Backgrounds */
   --bg-void: #000000;
@@ -22,6 +24,7 @@
   /* Fonts */
   --font-graffiti: 'Bangers', cursive;
   --font-marker: 'Permanent Marker', cursive;
+  --font-retro: 'Press Start 2P', cursive;
   --font-mono: 'JetBrains Mono', monospace;
   --font-body: 'Inter', sans-serif;
 }
@@ -44,7 +47,70 @@ body {
   overflow-x: hidden;
 }
 
-/* ==================== WILD STYLE ANIMATIONS ==================== */
+/* ==================== DOPAMINE ANIMATIONS ==================== */
+
+@keyframes slot-spin {
+  0% { transform: translateY(-100%); opacity: 0; }
+  20% { transform: translateY(10%); opacity: 1; }
+  40% { transform: translateY(-5%); }
+  60% { transform: translateY(3%); }
+  80% { transform: translateY(-1%); }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes jackpot-flash {
+  0%, 100% { 
+    text-shadow: 0 0 10px var(--slot-gold), 0 0 20px var(--slot-gold), 0 0 40px var(--canary-yellow);
+    transform: scale(1);
+  }
+  25% { 
+    text-shadow: 0 0 20px var(--candy-apple-red), 0 0 40px var(--candy-apple-red);
+    transform: scale(1.1);
+  }
+  50% { 
+    text-shadow: 0 0 30px var(--toxic-green), 0 0 60px var(--jackpot-green);
+    transform: scale(1.2);
+  }
+  75% { 
+    text-shadow: 0 0 20px var(--electric-purple), 0 0 40px var(--hot-pink);
+    transform: scale(1.1);
+  }
+}
+
+@keyframes coin-shower {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+
+@keyframes screen-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  10% { transform: translate(-3px, -2px) rotate(-0.5deg); }
+  20% { transform: translate(3px, 2px) rotate(0.5deg); }
+  30% { transform: translate(-3px, 2px) rotate(-0.5deg); }
+  40% { transform: translate(3px, -2px) rotate(0.5deg); }
+  50% { transform: translate(-2px, 2px) rotate(-0.3deg); }
+  60% { transform: translate(2px, -2px) rotate(0.3deg); }
+  70% { transform: translate(-1px, 1px) rotate(-0.2deg); }
+  80% { transform: translate(1px, -1px) rotate(0.2deg); }
+  90% { transform: translate(0, 0) rotate(0deg); }
+}
+
+@keyframes liquid-morph {
+  0%, 100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
+  25% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; }
+  50% { border-radius: 50% 60% 30% 60% / 30% 60% 70% 40%; }
+  75% { border-radius: 60% 40% 60% 30% / 70% 30% 50% 60%; }
+}
+
+@keyframes rainbow-border {
+  0% { border-color: var(--candy-apple-red); box-shadow: 0 0 20px var(--candy-apple-red); }
+  16% { border-color: var(--neon-orange); box-shadow: 0 0 20px var(--neon-orange); }
+  33% { border-color: var(--canary-yellow); box-shadow: 0 0 20px var(--canary-yellow); }
+  50% { border-color: var(--toxic-green); box-shadow: 0 0 20px var(--toxic-green); }
+  66% { border-color: var(--electric-purple); box-shadow: 0 0 20px var(--electric-purple); }
+  83% { border-color: var(--hot-pink); box-shadow: 0 0 20px var(--hot-pink); }
+  100% { border-color: var(--candy-apple-red); box-shadow: 0 0 20px var(--candy-apple-red); }
+}
 
 @keyframes glitch-skew {
   0% { transform: skew(0deg); }
@@ -82,15 +148,15 @@ body {
 
 @keyframes float-wobble {
   0%, 100% { transform: translateY(0) rotate(0deg); }
-  25% { transform: translateY(-5px) rotate(-1deg); }
-  50% { transform: translateY(-10px) rotate(0deg); }
-  75% { transform: translateY(-5px) rotate(1deg); }
+  25% { transform: translateY(-8px) rotate(-2deg); }
+  50% { transform: translateY(-12px) rotate(0deg); }
+  75% { transform: translateY(-8px) rotate(2deg); }
 }
 
-@keyframes drip {
-  0% { transform: translateY(0) scaleY(1); opacity: 1; }
-  50% { transform: translateY(20px) scaleY(1.5); opacity: 0.7; }
-  100% { transform: translateY(40px) scaleY(2); opacity: 0; }
+@keyframes drip-melt {
+  0% { transform: scaleY(1) translateY(0); filter: blur(0); }
+  50% { transform: scaleY(1.3) translateY(8px); filter: blur(2px); }
+  100% { transform: scaleY(1) translateY(0); filter: blur(0); }
 }
 
 @keyframes scan-line {
@@ -103,21 +169,51 @@ body {
   100% { filter: hue-rotate(360deg); }
 }
 
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
-  20%, 40%, 60%, 80% { transform: translateX(2px); }
-}
-
-@keyframes melt {
-  0% { transform: scaleY(1) translateY(0); filter: blur(0); }
-  50% { transform: scaleY(1.1) translateY(5px); filter: blur(1px); }
-  100% { transform: scaleY(1) translateY(0); filter: blur(0); }
-}
-
 @keyframes spin-slow {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+@keyframes bounce-in {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.2); }
+  70% { transform: scale(0.9); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes slide-up-bounce {
+  0% { transform: translateY(100%); opacity: 0; }
+  60% { transform: translateY(-10%); }
+  80% { transform: translateY(5%); }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3deg); }
+  75% { transform: rotate(3deg); }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* ==================== TILT NAVIGATION EFFECTS ==================== */
+
+.tilt-enabled {
+  transition: transform 0.1s ease-out;
+  transform-style: preserve-3d;
+  perspective: 1000px;
+}
+
+.tilt-card {
+  transform-style: preserve-3d;
+  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.tilt-card:hover {
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(1.02);
 }
 
 /* ==================== DASHBOARD WRAPPER ==================== */
@@ -130,6 +226,10 @@ body {
     radial-gradient(ellipse at 50% 50%, rgba(255, 239, 0, 0.05) 0%, transparent 70%),
     var(--bg-void);
   position: relative;
+}
+
+.dashboard-wrapper.shake {
+  animation: screen-shake 0.5s ease;
 }
 
 /* Scan line effect */
@@ -248,15 +348,50 @@ body {
   box-shadow: 0 0 15px var(--toxic-green);
 }
 
+/* ==================== SLOT MACHINE COUNTER ==================== */
+
+.slot-counter {
+  display: inline-flex;
+  background: linear-gradient(180deg, #1a1a1a 0%, #0a0a0a 50%, #1a1a1a 100%);
+  border: 3px solid var(--slot-gold);
+  border-radius: 8px;
+  padding: 0.5rem;
+  box-shadow: 
+    inset 0 2px 10px rgba(0,0,0,0.8),
+    0 0 20px rgba(255, 215, 0, 0.3);
+  overflow: hidden;
+}
+
+.slot-digit {
+  width: 1.5em;
+  height: 2em;
+  background: linear-gradient(180deg, #222 0%, #111 50%, #222 100%);
+  border-radius: 4px;
+  margin: 0 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-retro);
+  font-size: 1.5rem;
+  color: var(--slot-gold);
+  text-shadow: 0 0 10px var(--slot-gold);
+  animation: slot-spin 0.8s ease-out;
+}
+
+.slot-digit.spinning {
+  animation: slot-spin 0.3s ease-in-out infinite;
+}
+
 /* ==================== XP BAR ==================== */
 
 .xp-bar-container {
   background: var(--bg-dark);
-  border: 2px solid var(--canary-yellow);
+  border: 3px solid var(--canary-yellow);
   padding: 1rem;
   margin-bottom: 1.5rem;
   position: relative;
   clip-path: polygon(2% 0, 98% 0, 100% 50%, 98% 100%, 2% 100%, 0 50%);
+  animation: bounce-in 0.6s ease;
 }
 
 .xp-header {
@@ -273,6 +408,10 @@ body {
   text-shadow: 2px 2px 0 var(--candy-apple-red);
 }
 
+.xp-level.jackpot {
+  animation: jackpot-flash 0.5s ease;
+}
+
 .xp-rank {
   font-family: var(--font-marker);
   font-size: 1rem;
@@ -281,19 +420,22 @@ body {
 
 .xp-bar {
   width: 100%;
-  height: 20px;
-  background: rgba(0, 0, 0, 0.5);
+  height: 24px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(20,20,20,1) 50%, rgba(0,0,0,0.8) 100%);
   border: 2px solid var(--toxic-green);
   position: relative;
   overflow: hidden;
+  border-radius: 12px;
 }
 
 .xp-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--toxic-green), var(--lime-acid), var(--canary-yellow));
-  transition: width 0.5s ease;
+  background: linear-gradient(90deg, var(--toxic-green), var(--lime-acid), var(--canary-yellow), var(--neon-orange));
+  background-size: 200% 100%;
+  transition: width 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   position: relative;
-  animation: color-cycle 5s linear infinite;
+  border-radius: 10px;
+  animation: color-cycle 3s linear infinite;
 }
 
 .xp-fill::after {
@@ -303,13 +445,19 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
-  animation: shimmer 2s infinite;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.5) 50%, transparent 100%);
+  animation: shimmer 1.5s infinite;
 }
 
-@keyframes shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+.xp-fill::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  height: 40%;
+  background: linear-gradient(180deg, rgba(255,255,255,0.3) 0%, transparent 100%);
+  border-radius: 8px;
 }
 
 .xp-text {
@@ -341,16 +489,24 @@ body {
   }
 }
 
-/* ==================== CYBER CARDS - GRAFFITI STYLE ==================== */
+/* ==================== CYBER CARDS - ENHANCED ==================== */
 
 .cyber-card {
   background: var(--bg-card);
   border: 3px solid transparent;
   position: relative;
   overflow: hidden;
-  transition: transform 0.3s ease, border-color 0.3s ease;
+  transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55), border-color 0.3s ease;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%);
+  animation: slide-up-bounce 0.5s ease backwards;
 }
+
+.cyber-card:nth-child(1) { animation-delay: 0.1s; }
+.cyber-card:nth-child(2) { animation-delay: 0.2s; }
+.cyber-card:nth-child(3) { animation-delay: 0.3s; }
+.cyber-card:nth-child(4) { animation-delay: 0.4s; }
+.cyber-card:nth-child(5) { animation-delay: 0.5s; }
+.cyber-card:nth-child(6) { animation-delay: 0.6s; }
 
 .cyber-card::before {
   content: '';
@@ -372,11 +528,16 @@ body {
   background: var(--toxic-green);
   clip-path: polygon(100% 0, 100% 100%, 0 100%);
   opacity: 0.5;
+  transition: opacity 0.3s ease;
 }
 
 .cyber-card:hover {
-  transform: translateY(-5px) skewX(-1deg);
-  animation: shake 0.3s ease;
+  transform: translateY(-8px) scale(1.02);
+}
+
+.cyber-card:hover::after {
+  opacity: 1;
+  animation: rainbow-border 2s linear infinite;
 }
 
 .cyber-card.equilex {
@@ -511,21 +672,25 @@ body {
   border: 2px solid rgba(255, 255, 255, 0.1);
   position: relative;
   clip-path: polygon(5% 0, 95% 0, 100% 20%, 100% 100%, 0 100%, 0 20%);
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55), border-color 0.3s ease;
 }
 
 .stat-item:hover {
-  transform: scale(1.05);
+  transform: scale(1.08) rotate(-1deg);
   border-color: var(--toxic-green);
 }
 
 .stat-value {
   font-family: var(--font-graffiti);
-  font-size: 2rem;
+  font-size: 2.5rem;
   color: var(--toxic-green);
   margin: 0;
   text-shadow: 0 0 10px currentColor;
-  animation: neon-flicker 3s ease-in-out infinite;
+  transition: transform 0.3s ease;
+}
+
+.stat-value:hover {
+  animation: wiggle 0.3s ease;
 }
 
 .stat-value.critical {
@@ -572,18 +737,37 @@ body {
   position: relative;
   overflow: hidden;
   clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.card-action-btn::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  background: var(--toxic-green);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: width 0.5s ease, height 0.5s ease;
+  z-index: -1;
 }
 
 .card-action-btn:hover {
-  background: var(--toxic-green);
   color: var(--bg-void);
-  transform: scale(1.05) skewX(-5deg);
-  box-shadow: 0 0 20px var(--toxic-green);
+  transform: scale(1.1) skewX(-5deg);
+  box-shadow: 0 0 30px var(--toxic-green);
+}
+
+.card-action-btn:hover::before {
+  width: 300px;
+  height: 300px;
 }
 
 .card-action-btn:active {
-  transform: scale(0.98);
+  transform: scale(0.95);
+  animation: screen-shake 0.2s ease;
 }
 
 .card-timestamp {
@@ -623,12 +807,13 @@ body {
   background: none;
   border: 1px solid var(--lime-acid);
   padding: 0.5rem 0.75rem;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: all 0.3s ease;
 }
 
 .section-action:hover {
   background: var(--lime-acid);
   color: var(--bg-void);
+  transform: scale(1.05);
 }
 
 .item-list {
@@ -647,7 +832,7 @@ body {
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 .list-item::before {
@@ -659,13 +844,13 @@ body {
   width: 4px;
   background: var(--toxic-green);
   transform: scaleY(0);
-  transition: transform 0.2s ease;
+  transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .list-item:hover {
   border-color: var(--toxic-green);
-  transform: translateX(5px);
-  background: rgba(57, 255, 20, 0.05);
+  transform: translateX(8px) scale(1.02);
+  background: rgba(57, 255, 20, 0.08);
 }
 
 .list-item:hover::before {
@@ -701,9 +886,10 @@ body {
   letter-spacing: 0.05em;
   padding: 0.375rem 0.75rem;
   clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+  animation: bounce-in 0.5s ease backwards;
 }
 
-.badge-critical { background: var(--candy-apple-red); color: white; }
+.badge-critical { background: var(--candy-apple-red); color: white; animation: wiggle 0.5s ease infinite; }
 .badge-high { background: var(--neon-orange); color: black; }
 .badge-medium { background: var(--canary-yellow); color: black; }
 .badge-low { background: var(--lime-acid); color: black; }
@@ -725,6 +911,7 @@ body {
   z-index: 100;
   clip-path: polygon(2% 0, 98% 0, 100% 50%, 98% 100%, 2% 100%, 0 50%);
   box-shadow: 0 0 30px rgba(57, 255, 20, 0.3);
+  animation: slide-up-bounce 0.5s ease;
 }
 
 @media (min-width: 768px) {
@@ -755,19 +942,19 @@ body {
   align-items: center;
   justify-content: center;
   font-size: 1.5rem;
-  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   flex-shrink: 0;
 }
 
 .voice-btn:hover {
   background: var(--toxic-green);
   color: var(--bg-void);
-  transform: scale(1.1);
-  box-shadow: 0 0 30px var(--toxic-green);
+  transform: scale(1.15) rotate(10deg);
+  box-shadow: 0 0 40px var(--toxic-green);
 }
 
 .voice-btn.listening {
-  animation: pulse-glow 0.5s ease-in-out infinite;
+  animation: pulse-glow 0.5s ease-in-out infinite, wiggle 0.3s ease infinite;
   background: var(--toxic-green);
   color: var(--bg-void);
 }
@@ -781,7 +968,7 @@ body {
   font-size: 1rem;
   color: var(--text-primary);
   outline: none;
-  transition: border-color 0.2s ease;
+  transition: all 0.3s ease;
 }
 
 .voice-text-input::placeholder {
@@ -790,7 +977,7 @@ body {
 
 .voice-text-input:focus {
   border-color: var(--toxic-green);
-  box-shadow: 0 0 10px rgba(57, 255, 20, 0.3);
+  box-shadow: 0 0 20px rgba(57, 255, 20, 0.4);
 }
 
 .voice-response {
@@ -801,6 +988,7 @@ body {
   font-family: var(--font-mono);
   font-size: 0.875rem;
   color: var(--lime-acid);
+  animation: bounce-in 0.3s ease;
 }
 
 /* ==================== MOBILE NAV ==================== */
@@ -837,21 +1025,27 @@ body {
   min-width: 64px;
   color: var(--text-primary);
   opacity: 0.6;
-  transition: opacity 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .nav-item.active {
   color: var(--toxic-green);
   opacity: 1;
+  transform: scale(1.1) translateY(-4px);
 }
 
 .nav-item:hover {
   opacity: 1;
-  transform: scale(1.1);
+  transform: scale(1.15);
 }
 
 .nav-icon {
   font-size: 1.5rem;
+  transition: transform 0.3s ease;
+}
+
+.nav-item.active .nav-icon {
+  animation: bounce-in 0.4s ease;
 }
 
 .nav-label {
@@ -871,7 +1065,7 @@ body {
   border-right-color: var(--canary-yellow);
   border-bottom-color: var(--candy-apple-red);
   border-radius: 50%;
-  animation: spin-slow 1s linear infinite;
+  animation: spin-slow 0.8s linear infinite;
 }
 
 .empty-state {
@@ -886,11 +1080,12 @@ body {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.85);
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.3s ease, visibility 0.3s ease;
   z-index: 200;
+  backdrop-filter: blur(4px);
 }
 
 .overlay.visible {
@@ -908,7 +1103,7 @@ body {
   background: var(--bg-dark);
   border-left: 4px solid var(--toxic-green);
   transform: translateX(100%);
-  transition: transform 0.3s ease;
+  transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   z-index: 250;
   overflow-y: auto;
 }
@@ -948,12 +1143,13 @@ body {
   color: var(--candy-apple-red);
   cursor: pointer;
   font-size: 1.25rem;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .detail-panel-close:hover {
   background: var(--candy-apple-red);
   color: white;
+  transform: rotate(90deg) scale(1.1);
 }
 
 .detail-panel-body {
@@ -975,7 +1171,7 @@ body {
   padding: 0.75rem;
   background: rgba(0, 0, 0, 0.3);
   border: 2px solid rgba(255, 255, 255, 0.1);
-  transition: border-color 0.2s ease;
+  transition: all 0.3s ease;
 }
 
 .git-branch.main {
@@ -985,6 +1181,7 @@ body {
 
 .git-branch:hover {
   border-color: var(--toxic-green);
+  transform: translateX(5px);
 }
 
 .branch-icon {
@@ -1036,6 +1233,13 @@ body {
   border: 2px solid var(--toxic-green);
   color: var(--toxic-green);
   clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+  transition: all 0.3s ease;
+}
+
+.submodule-tag:hover {
+  background: var(--toxic-green);
+  color: var(--bg-void);
+  transform: scale(1.05);
 }
 
 /* ==================== ACHIEVEMENTS ==================== */
@@ -1049,8 +1253,8 @@ body {
 }
 
 .achievement-badge {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 2px solid var(--toxic-green);
   display: flex;
@@ -1058,7 +1262,7 @@ body {
   justify-content: center;
   font-size: 1rem;
   flex-shrink: 0;
-  transition: transform 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .achievement-badge.unlocked {
@@ -1074,7 +1278,11 @@ body {
 }
 
 .achievement-badge:hover {
-  transform: scale(1.2);
+  transform: scale(1.3) rotate(10deg);
+}
+
+.achievement-badge.unlocked:hover {
+  animation: jackpot-flash 0.5s ease;
 }
 
 /* ==================== SCROLLBAR ==================== */
@@ -1116,11 +1324,17 @@ body {
   background: rgba(0, 0, 0, 0.4);
   border: 2px solid rgba(255, 255, 255, 0.1);
   position: relative;
+  transition: all 0.3s ease;
 }
 
 .mission-item.completed {
   border-color: var(--toxic-green);
   background: rgba(57, 255, 20, 0.05);
+}
+
+.mission-item:hover {
+  transform: translateX(5px);
+  border-color: var(--canary-yellow);
 }
 
 .mission-header {
@@ -1144,15 +1358,29 @@ body {
 
 .mission-progress-bar {
   width: 100%;
-  height: 8px;
+  height: 10px;
   background: rgba(0, 0, 0, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  overflow: hidden;
 }
 
 .mission-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--toxic-green), var(--lime-acid));
-  transition: width 0.3s ease;
+  background: linear-gradient(90deg, var(--toxic-green), var(--lime-acid), var(--canary-yellow));
+  transition: width 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  position: relative;
+}
+
+.mission-progress-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
+  animation: shimmer 1.5s infinite;
 }
 
 .mission-progress-text {
@@ -1163,15 +1391,14 @@ body {
   margin-top: 0.25rem;
 }
 
-
 /* ==================== GEMINI AI CHAT ==================== */
 
 .gemini-fab {
   position: fixed;
   bottom: 7rem;
   right: 1rem;
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--toxic-green), var(--lime-acid));
   border: 3px solid var(--canary-yellow);
@@ -1182,12 +1409,13 @@ body {
   justify-content: center;
   z-index: 90;
   box-shadow: 0 0 30px rgba(57, 255, 20, 0.5);
-  animation: pulse-glow 2s infinite;
-  transition: transform 0.2s ease;
+  animation: float-wobble 3s infinite, pulse-glow 2s infinite;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .gemini-fab:hover {
-  transform: scale(1.15) rotate(15deg);
+  transform: scale(1.2) rotate(20deg);
+  box-shadow: 0 0 50px var(--toxic-green), 0 0 80px var(--canary-yellow);
 }
 
 @media (min-width: 768px) {
@@ -1209,12 +1437,7 @@ body {
   z-index: 200;
   display: flex;
   flex-direction: column;
-  animation: slide-up 0.3s ease;
-}
-
-@keyframes slide-up {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+  animation: slide-up-bounce 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 @media (min-width: 768px) {
@@ -1268,12 +1491,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .gemini-close-btn:hover {
   background: var(--candy-apple-red);
   color: white;
+  transform: rotate(90deg) scale(1.1);
 }
 
 .gemini-messages {
@@ -1323,12 +1547,13 @@ body {
   border: 2px solid var(--toxic-green);
   color: var(--toxic-green);
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .gemini-suggestions button:hover {
   background: var(--toxic-green);
   color: var(--bg-void);
+  transform: scale(1.05);
 }
 
 .gemini-message {
@@ -1336,6 +1561,7 @@ body {
   padding: 0.875rem 1rem;
   border-radius: 4px;
   position: relative;
+  animation: bounce-in 0.4s ease;
 }
 
 .gemini-message.user {
@@ -1386,8 +1612,8 @@ body {
 }
 
 .loading-dots span {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--toxic-green);
   animation: bounce 1.4s infinite ease-in-out both;
@@ -1398,7 +1624,7 @@ body {
 
 @keyframes bounce {
   0%, 80%, 100% { transform: scale(0); }
-  40% { transform: scale(1); }
+  40% { transform: scale(1.2); }
 }
 
 .gemini-input-form {
@@ -1422,12 +1648,13 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .gemini-voice-btn:hover {
   background: var(--toxic-green);
   color: var(--bg-void);
+  transform: scale(1.1);
 }
 
 .gemini-voice-btn.listening {
@@ -1445,11 +1672,12 @@ body {
   font-size: 0.875rem;
   color: var(--text-primary);
   outline: none;
-  transition: border-color 0.2s ease;
+  transition: all 0.3s ease;
 }
 
 .gemini-input:focus {
   border-color: var(--toxic-green);
+  box-shadow: 0 0 15px rgba(57, 255, 20, 0.3);
 }
 
 .gemini-input::placeholder {
@@ -1468,15 +1696,63 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
 .gemini-send-btn:hover:not(:disabled) {
-  transform: scale(1.1);
-  box-shadow: 0 0 20px var(--lime-acid);
+  transform: scale(1.15);
+  box-shadow: 0 0 25px var(--lime-acid);
 }
 
 .gemini-send-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* ==================== CHECKPOINT INDICATOR ==================== */
+
+.checkpoint-badge {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  background: rgba(0, 0, 0, 0.8);
+  border: 2px solid var(--slot-gold);
+  padding: 0.5rem 1rem;
+  font-family: var(--font-retro);
+  font-size: 0.5rem;
+  color: var(--slot-gold);
+  z-index: 100;
+  animation: bounce-in 0.5s ease;
+}
+
+.checkpoint-badge::before {
+  content: '💾';
+  margin-right: 0.5rem;
+}
+
+/* ==================== PARTICLE EFFECTS ==================== */
+
+.particle-container {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1001;
+  overflow: hidden;
+}
+
+.particle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--slot-gold);
+  border-radius: 50%;
+  animation: coin-shower 2s ease-in forwards;
+}
+
+.particle:nth-child(odd) {
+  background: var(--toxic-green);
+}
+
+.particle:nth-child(3n) {
+  background: var(--candy-apple-red);
 }
