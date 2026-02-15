@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Scale, Brain, Code, GitBranch, FolderSearch, Activity, AlertTriangle, CheckCircle, XCircle, Play, Pause, RefreshCw, Eye, X, FileJson, Clock, Zap, Mic, MicOff, Trophy, Star, Target, Flame, Volume2, VolumeX, ChevronRight, Save, GitCommit } from "lucide-react";
+import { Scale, Brain, Code, GitBranch, FolderSearch, Activity, AlertTriangle, CheckCircle, XCircle, Play, Pause, RefreshCw, Eye, X, FileJson, Clock, Zap, Mic, MicOff, Trophy, Star, Target, Flame, Volume2, VolumeX, ChevronRight, Save, GitCommit, Map, Building2 } from "lucide-react";
+
+// Lazy load Code City for performance
+const CodeCity = lazy(() => import('./components/CodeCity'));
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
