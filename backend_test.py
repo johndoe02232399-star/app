@@ -350,6 +350,65 @@ class CodeCityAPITester:
         else:
             self.log_test("Gemini Session Management", False, "Could not create session for testing")
 
+    def test_checkpoint_endpoints(self):
+        """Test Checkpoint/Staging system endpoints"""
+        # Test create checkpoint
+        checkpoint_data = {
+            "name": "Test Checkpoint",
+            "description": "Testing checkpoint system",
+            "tags": ["test", "api"]
+        }
+        success, result = self.test_api_endpoint("/checkpoint/create", "POST", checkpoint_data, 200)
+        if success:
+            if isinstance(result, dict) and "id" in result and "name" in result:
+                checkpoint_id = result["id"]
+                self.log_test("Checkpoint Create", True, f"Created checkpoint: {checkpoint_id}")
+                
+                # Test list checkpoints
+                success2, result2 = self.test_api_endpoint("/checkpoint/list")
+                if success2:
+                    if isinstance(result2, dict) and "checkpoints" in result2:
+                        checkpoints = result2["checkpoints"]
+                        if isinstance(checkpoints, list) and len(checkpoints) > 0:
+                            self.log_test("Checkpoint List", True, f"Found {len(checkpoints)} checkpoints")
+                        else:
+                            self.log_test("Checkpoint List", False, "No checkpoints found")
+                    else:
+                        self.log_test("Checkpoint List", False, "Invalid response structure")
+                else:
+                    self.log_test("Checkpoint List", False, result2)
+                
+                # Test get specific checkpoint
+                success3, result3 = self.test_api_endpoint(f"/checkpoint/{checkpoint_id}")
+                if success3:
+                    if isinstance(result3, dict) and "id" in result3:
+                        self.log_test("Checkpoint Get", True, f"Retrieved checkpoint: {result3['name']}")
+                    else:
+                        self.log_test("Checkpoint Get", False, "Invalid response structure")
+                else:
+                    self.log_test("Checkpoint Get", False, result3)
+                
+                # Test checkpoint diff
+                success4, result4 = self.test_api_endpoint(f"/checkpoint/diff/{checkpoint_id}", "POST")
+                if success4:
+                    if isinstance(result4, dict) and "checkpoint_id" in result4:
+                        self.log_test("Checkpoint Diff", True, f"Diff completed, changes: {result4.get('has_changes', False)}")
+                    else:
+                        self.log_test("Checkpoint Diff", False, "Invalid response structure")
+                else:
+                    self.log_test("Checkpoint Diff", False, result4)
+                
+                # Test delete checkpoint
+                success5, result5 = self.test_api_endpoint(f"/checkpoint/{checkpoint_id}", "DELETE")
+                if success5:
+                    self.log_test("Checkpoint Delete", True, "Checkpoint deleted successfully")
+                else:
+                    self.log_test("Checkpoint Delete", False, result5)
+            else:
+                self.log_test("Checkpoint Create", False, "Invalid response structure")
+        else:
+            self.log_test("Checkpoint Create", False, result)
+
     def run_all_tests(self):
         """Run all backend API tests"""
         print("🚀 Starting Code City 2.0 Backend API Tests")
