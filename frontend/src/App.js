@@ -1200,6 +1200,10 @@ const Dashboard = () => {
     if (action === "ask_ai" || target === "gemini") {
       setShowGeminiChat(true);
     }
+    // Checkpoint command
+    if (action === "checkpoint" || target === "save") {
+      createCheckpoint(`Voice checkpoint ${Date.now()}`);
+    }
   };
 
   const openGeminiWithContext = (context) => {
@@ -1210,19 +1214,41 @@ const Dashboard = () => {
   const gamification = stats?.gamification;
 
   return (
-    <div className="dashboard-wrapper" data-testid="dashboard">
+    <div className={`dashboard-wrapper ${shaking ? 'shake' : ''}`} data-testid="dashboard">
+      {/* Particle Effects */}
+      <ParticleContainer particles={particles} />
+      
+      {/* Checkpoint Badge */}
+      {showCheckpointBadge && (
+        <CheckpointBadge 
+          checkpoint={lastCheckpoint} 
+          onClose={() => setShowCheckpointBadge(false)} 
+        />
+      )}
+      
       <div className="dashboard-content">
         <header className="dashboard-header">
           <div>
             <h1 className="header-title">Code City 2.0</h1>
             <p className="header-subtitle">Integration Hub // The Obelisk Protocol</p>
           </div>
-          <div className="header-status">
-            <span className="status-dot online" />
-            <span>System Online</span>
-            <span style={{ marginLeft: "0.5rem", color: "var(--canary-yellow)" }}>
-              {new Date().toLocaleTimeString()}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <button 
+              className="card-action-btn" 
+              style={{ padding: '0.5rem 0.75rem', fontSize: '0.625rem' }}
+              onClick={() => createCheckpoint(`Checkpoint ${new Date().toLocaleTimeString()}`)}
+              data-testid="checkpoint-btn"
+            >
+              <Save size={14} style={{ marginRight: '0.25rem' }} />
+              SAVE
+            </button>
+            <div className="header-status">
+              <span className="status-dot online" />
+              <span>System Online</span>
+              <span style={{ marginLeft: "0.5rem", color: "var(--canary-yellow)" }}>
+                {new Date().toLocaleTimeString()}
+              </span>
+            </div>
           </div>
         </header>
 
