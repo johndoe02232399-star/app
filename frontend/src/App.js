@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Scale, Brain, Code, GitBranch, FolderSearch, Activity, AlertTriangle, CheckCircle, XCircle, Play, Pause, RefreshCw, Eye, X, FileJson, Clock, Zap, Mic, MicOff, Trophy, Star, Target, Flame, Volume2, VolumeX, ChevronRight } from "lucide-react";
+import { Scale, Brain, Code, GitBranch, FolderSearch, Activity, AlertTriangle, CheckCircle, XCircle, Play, Pause, RefreshCw, Eye, X, FileJson, Clock, Zap, Mic, MicOff, Trophy, Star, Target, Flame, Volume2, VolumeX, ChevronRight, Save, GitCommit } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -30,6 +30,78 @@ const apiService = {
   geminiQuickAsk: (question) => axios.post(`${API}/gemini/quick-ask?question=${encodeURIComponent(question)}`),
   getGeminiSession: (sessionId) => axios.get(`${API}/gemini/sessions/${sessionId}`),
   clearGeminiSession: (sessionId) => axios.delete(`${API}/gemini/sessions/${sessionId}`),
+  // Checkpoint endpoints
+  createCheckpoint: (name, description = "", tags = []) =>
+    axios.post(`${API}/checkpoint/create`, { name, description, tags }),
+  listCheckpoints: () => axios.get(`${API}/checkpoint/list`),
+  getCheckpoint: (id) => axios.get(`${API}/checkpoint/${id}`),
+  diffCheckpoint: (id) => axios.post(`${API}/checkpoint/diff/${id}`),
+  deleteCheckpoint: (id) => axios.delete(`${API}/checkpoint/${id}`),
+};
+
+// ==================== Tilt Navigation Hook ====================
+const useTiltNavigation = (onTilt) => {
+  const [tiltEnabled, setTiltEnabled] = useState(false);
+  const [tiltData, setTiltData] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    if (!tiltEnabled) return;
+
+    const handleOrientation = (event) => {
+      const { beta, gamma } = event; // beta: front-back, gamma: left-right
+      const x = Math.max(-30, Math.min(30, gamma || 0));
+      const y = Math.max(-30, Math.min(30, beta || 0));
+      
+      setTiltData({ x, y });
+      
+      // Trigger navigation on significant tilt
+      if (Math.abs(gamma) > 25) {
+        onTilt(gamma > 0 ? 'right' : 'left');
+      }
+      if (Math.abs(beta) > 40) {
+        onTilt(beta > 0 ? 'down' : 'up');
+      }
+    };
+
+    if (window.DeviceOrientationEvent) {
+      window.addEventListener('deviceorientation', handleOrientation);
+    }
+
+    return () => {
+      window.removeEventListener('deviceorientation', handleOrientation);
+    };
+  }, [tiltEnabled, onTilt]);
+
+  return { tiltEnabled, setTiltEnabled, tiltData };
+};
+
+// ==================== Particle Effect Hook ====================
+const useParticleEffect = () => {
+  const [particles, setParticles] = useState([]);
+
+  const triggerParticles = useCallback((count = 20) => {
+    const newParticles = Array.from({ length: count }, (_, i) => ({
+      id: Date.now() + i,
+      left: Math.random() * 100,
+      delay: Math.random() * 0.5,
+    }));
+    setParticles(newParticles);
+    setTimeout(() => setParticles([]), 2500);
+  }, []);
+
+  return { particles, triggerParticles };
+};
+
+// ==================== Screen Shake Hook ====================
+const useScreenShake = () => {
+  const [shaking, setShaking] = useState(false);
+
+  const triggerShake = useCallback(() => {
+    setShaking(true);
+    setTimeout(() => setShaking(false), 500);
+  }, []);
+
+  return { shaking, triggerShake };
 };
 
 // ==================== Voice Recognition Hook ====================
