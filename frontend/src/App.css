@@ -810,12 +810,12 @@ body {
   bottom: 0;
   left: 0;
   right: 0;
-  background: rgba(0, 0, 0, 0.95);
+  background: rgba(0, 0, 0, 0.98);
   border-top: 3px solid var(--toxic-green);
   display: flex;
   justify-content: space-around;
   padding: 0.5rem 0;
-  z-index: 150;
+  z-index: 9999;
 }
 
 @media (min-width: 768px) {
