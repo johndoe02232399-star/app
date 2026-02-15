@@ -1154,6 +1154,23 @@ const Dashboard = () => {
             onNavigate={handleNavigate}
           />
         )}
+
+        {/* Floating Gemini AI Button */}
+        <button 
+          className="gemini-fab"
+          onClick={() => setShowGeminiChat(true)}
+          data-testid="gemini-fab"
+        >
+          <Zap size={24} />
+        </button>
+
+        {/* Gemini Chat Panel */}
+        {showGeminiChat && (
+          <GeminiChat 
+            context={geminiContext}
+            onClose={() => setShowGeminiChat(false)}
+          />
+        )}
       </div>
 
       <MobileNav activeTab={activeTab} setActiveTab={setActiveTab} />
