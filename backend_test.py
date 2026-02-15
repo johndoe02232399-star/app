@@ -364,6 +364,7 @@ class CodeCityAPITester:
         self.test_syntax_endpoints()
         self.test_git_endpoints()
         self.test_filewatcher_endpoints()
+        self.test_gemini_endpoints()
         
         # Print summary
         print("=" * 60)
