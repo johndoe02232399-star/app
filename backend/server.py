@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, APIRouter, WebSocket, WebSocketDisconnect, UploadFile, File
 from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -8,6 +8,7 @@ import logging
 import asyncio
 import json
 import re
+import tempfile
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
@@ -58,7 +59,6 @@ class CaseStatus(str, Enum):
 
 # ==================== MODELS ====================
 
-# Base Models
 class StatusCheck(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -68,7 +68,6 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
-# EquiLex Models - Legal Case Discovery
 class LegalCase(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -91,12 +90,11 @@ class LegalCaseCreate(BaseModel):
     severity: Severity = Severity.MEDIUM
     tags: List[str] = []
 
-# ModMind Models - Agent/Reaper Control
 class Agent(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
-    agent_type: str  # reaper, harvester, scout, syntax
+    agent_type: str
     status: AgentStatus = AgentStatus.OFFLINE
     last_heartbeat: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     tasks_completed: int = 0
@@ -112,16 +110,15 @@ class AgentCreate(BaseModel):
 
 class AgentCommand(BaseModel):
     agent_id: str
-    command: str  # start, stop, restart, configure
+    command: str
     params: Dict[str, Any] = {}
 
-# Syntax Models - Code Quality/Loop Detection
 class CodeIssue(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     file_path: str
     line_number: int
-    issue_type: str  # loop_detected, syntax_error, security_vuln, code_smell
+    issue_type: str
     severity: Severity
     description: str
     code_snippet: str = ""
@@ -132,7 +129,7 @@ class CodeIssue(BaseModel):
 class CodeScanRequest(BaseModel):
     directory_path: str
     extensions: List[str] = [".py", ".js", ".sh"]
-    scan_type: str = "full"  # full, quick, security
+    scan_type: str = "full"
 
 class CodeScanResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -148,7 +145,6 @@ class CodeScanResult(BaseModel):
     issues: List[Dict[str, Any]] = []
     scanned_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-# Git Integration Models
 class GitBranch(BaseModel):
     name: str
     is_main: bool = False
@@ -164,7 +160,6 @@ class GitStatus(BaseModel):
     submodules: List[str] = []
     last_sync: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-# File Watcher Models
 class WatchedFile(BaseModel):
     filename: str
     filepath: str
@@ -182,13 +177,81 @@ class FileWatcherStatus(BaseModel):
     last_check: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     recent_files: List[WatchedFile] = []
 
-# Dashboard Stats
-class DashboardStats(BaseModel):
-    equilex: Dict[str, Any]
-    modmind: Dict[str, Any]
-    syntax: Dict[str, Any]
-    file_watcher: Dict[str, Any]
-    git_status: Dict[str, Any]
+# Voice Command Models
+class VoiceCommandRequest(BaseModel):
+    command_text: str
+
+class VoiceCommandResponse(BaseModel):
+    original_text: str
+    intent: str
+    action: str
+    target: Optional[str] = None
+    parameters: Dict[str, Any] = {}
+    response_message: str
+
+# ==================== VOICE COMMAND PARSER ====================
+
+def parse_voice_command(text: str) -> Dict[str, Any]:
+    """Parse natural language voice command into actionable intent"""
+    text = text.lower().strip()
+    
+    # Navigation commands
+    nav_patterns = {
+        r"(go to|open|show|navigate to|take me to)\s*(equilex|legal|cases?)": {"intent": "navigate", "action": "go_to", "target": "equilex"},
+        r"(go to|open|show|navigate to|take me to)\s*(modmind|agents?|control)": {"intent": "navigate", "action": "go_to", "target": "modmind"},
+        r"(go to|open|show|navigate to|take me to)\s*(syntax|code|issues?)": {"intent": "navigate", "action": "go_to", "target": "syntax"},
+        r"(go to|open|show|navigate to|take me to)\s*(git|branches?|obelisk)": {"intent": "navigate", "action": "go_to", "target": "git"},
+        r"(go to|open|show|navigate to|take me to)\s*(files?|watcher|termux)": {"intent": "navigate", "action": "go_to", "target": "filewatcher"},
+        r"(go |back\s*)?home|dashboard|main": {"intent": "navigate", "action": "go_to", "target": "home"},
+    }
+    
+    # Action commands
+    action_patterns = {
+        r"(start|run|begin)\s*(scan|scanning|analysis)": {"intent": "action", "action": "start_scan", "target": "syntax"},
+        r"(stop|pause|halt)\s*(all|agents?)?": {"intent": "action", "action": "stop_agents", "target": "modmind"},
+        r"(start|run|activate)\s*(all|agents?)": {"intent": "action", "action": "start_agents", "target": "modmind"},
+        r"(refresh|reload|update)": {"intent": "action", "action": "refresh", "target": "all"},
+        r"(poll|check)\s*(files?|directory)?": {"intent": "action", "action": "poll_files", "target": "filewatcher"},
+    }
+    
+    # Query commands
+    query_patterns = {
+        r"(how many|count|total)\s*(cases?|legal)": {"intent": "query", "action": "count", "target": "equilex"},
+        r"(how many|count|total)\s*(agents?|online)": {"intent": "query", "action": "count", "target": "modmind"},
+        r"(how many|count|total)\s*(issues?|bugs?|problems?)": {"intent": "query", "action": "count", "target": "syntax"},
+        r"(status|what.s happening|report)": {"intent": "query", "action": "status", "target": "all"},
+        r"(critical|urgent|important)": {"intent": "query", "action": "critical", "target": "all"},
+    }
+    
+    # Detail commands
+    detail_patterns = {
+        r"(show|open|view|details?)\s*(case|first|last)?\s*(\d+|one|two|three)?": {"intent": "detail", "action": "view_detail", "target": "equilex"},
+        r"(show|open|view)\s*(agent|reaper|harvester|scout)": {"intent": "detail", "action": "view_detail", "target": "modmind"},
+    }
+    
+    # Check all pattern groups
+    all_patterns = [nav_patterns, action_patterns, query_patterns, detail_patterns]
+    
+    for pattern_group in all_patterns:
+        for pattern, result in pattern_group.items():
+            if re.search(pattern, text):
+                return {**result, "parameters": {}}
+    
+    # Default fallback - try to understand intent
+    if any(word in text for word in ["help", "what can", "how do"]):
+        return {
+            "intent": "help",
+            "action": "show_help",
+            "target": None,
+            "parameters": {}
+        }
+    
+    return {
+        "intent": "unknown",
+        "action": "unknown",
+        "target": None,
+        "parameters": {"original_text": text}
+    }
 
 # ==================== MOCK DATA GENERATORS ====================
 
@@ -206,7 +269,9 @@ def generate_mock_legal_cases() -> List[Dict]:
             "last_updated": datetime.now(timezone.utc).isoformat(),
             "tags": ["bbb", "consumer", "automated"],
             "documents": ["complaint_batch_001.json", "analysis_report.pdf"],
-            "notes": "Identified 47 potential violations"
+            "notes": "Identified 47 potential violations",
+            "xp_reward": 150,
+            "difficulty": "hard"
         },
         {
             "id": str(uuid.uuid4()),
@@ -220,7 +285,9 @@ def generate_mock_legal_cases() -> List[Dict]:
             "last_updated": datetime.now(timezone.utc).isoformat(),
             "tags": ["yelp", "competitor", "pattern"],
             "documents": ["yelp_data.json"],
-            "notes": ""
+            "notes": "",
+            "xp_reward": 75,
+            "difficulty": "medium"
         },
         {
             "id": str(uuid.uuid4()),
@@ -234,7 +301,9 @@ def generate_mock_legal_cases() -> List[Dict]:
             "last_updated": datetime.now(timezone.utc).isoformat(),
             "tags": ["scout_swarm", "antitrust", "critical"],
             "documents": ["market_analysis.pdf", "competitor_vulns.json"],
-            "notes": "Requires immediate executive review"
+            "notes": "Requires immediate executive review",
+            "xp_reward": 500,
+            "difficulty": "legendary"
         }
     ]
     return cases
@@ -251,7 +320,9 @@ def generate_mock_agents() -> List[Dict]:
             "tasks_failed": 3,
             "current_task": "Scanning /storage/ED7B-AD5A/root_2026/",
             "config": {"scan_depth": 5, "extensions": [".py", ".js"]},
-            "logs": ["[INFO] Scan started", "[INFO] Found 342 files"]
+            "logs": ["[INFO] Scan started", "[INFO] Found 342 files"],
+            "level": 42,
+            "power": 89
         },
         {
             "id": str(uuid.uuid4()),
@@ -263,7 +334,9 @@ def generate_mock_agents() -> List[Dict]:
             "tasks_failed": 12,
             "current_task": None,
             "config": {"target_sites": ["bbb.org", "yelp.com"]},
-            "logs": ["[INFO] Harvest complete", "[WARN] Rate limit approached"]
+            "logs": ["[INFO] Harvest complete", "[WARN] Rate limit approached"],
+            "level": 38,
+            "power": 72
         },
         {
             "id": str(uuid.uuid4()),
@@ -275,7 +348,9 @@ def generate_mock_agents() -> List[Dict]:
             "tasks_failed": 7,
             "current_task": "Competitor vulnerability assessment",
             "config": {"mode": "offensive", "protocol": "SCOUT_SWARM"},
-            "logs": ["[INFO] Target acquired", "[INFO] Weakness identified"]
+            "logs": ["[INFO] Target acquired", "[INFO] Weakness identified"],
+            "level": 55,
+            "power": 95
         },
         {
             "id": str(uuid.uuid4()),
@@ -287,7 +362,9 @@ def generate_mock_agents() -> List[Dict]:
             "tasks_failed": 0,
             "current_task": "Code quality analysis",
             "config": {"lint_rules": "strict", "loop_detection": True},
-            "logs": ["[INFO] Analysis running", "[INFO] 12 issues found"]
+            "logs": ["[INFO] Analysis running", "[INFO] 12 issues found"],
+            "level": 31,
+            "power": 67
         },
         {
             "id": str(uuid.uuid4()),
@@ -299,7 +376,9 @@ def generate_mock_agents() -> List[Dict]:
             "tasks_failed": 2,
             "current_task": "Competitor weakness exploitation analysis",
             "config": {"intensity": "high", "mode": "hunter"},
-            "logs": ["[INFO] Crack identified", "[INFO] Narrative generated"]
+            "logs": ["[INFO] Crack identified", "[INFO] Narrative generated"],
+            "level": 67,
+            "power": 98
         }
     ]
     return agents
@@ -316,7 +395,8 @@ def generate_mock_code_issues() -> List[Dict]:
             "code_snippet": "while agent.status != 'complete':",
             "suggestion": "Add timeout or max iterations guard",
             "detected_at": datetime.now(timezone.utc).isoformat(),
-            "resolved": False
+            "resolved": False,
+            "bounty": 50
         },
         {
             "id": str(uuid.uuid4()),
@@ -328,7 +408,8 @@ def generate_mock_code_issues() -> List[Dict]:
             "code_snippet": "subprocess.call(f'rm -rf {user_input}')",
             "suggestion": "Sanitize user input before shell execution",
             "detected_at": datetime.now(timezone.utc).isoformat(),
-            "resolved": False
+            "resolved": False,
+            "bounty": 200
         },
         {
             "id": str(uuid.uuid4()),
@@ -340,7 +421,8 @@ def generate_mock_code_issues() -> List[Dict]:
             "code_snippet": "def process_all_targets(...):",
             "suggestion": "Refactor into smaller, focused functions",
             "detected_at": datetime.now(timezone.utc).isoformat(),
-            "resolved": False
+            "resolved": False,
+            "bounty": 25
         },
         {
             "id": str(uuid.uuid4()),
@@ -352,7 +434,8 @@ def generate_mock_code_issues() -> List[Dict]:
             "code_snippet": "import unused_module",
             "suggestion": "Remove unused import",
             "detected_at": datetime.now(timezone.utc).isoformat(),
-            "resolved": True
+            "resolved": True,
+            "bounty": 10
         }
     ]
     return issues
@@ -386,14 +469,33 @@ def generate_mock_file_watcher() -> Dict:
         ]
     }
 
+# Gamification stats
+def get_gamification_stats() -> Dict:
+    return {
+        "user_level": 23,
+        "total_xp": 4750,
+        "xp_to_next_level": 5000,
+        "rank": "Code Hunter",
+        "streak_days": 7,
+        "achievements": [
+            {"id": "first_scan", "name": "First Blood", "description": "Complete your first code scan", "unlocked": True},
+            {"id": "bug_hunter", "name": "Bug Hunter", "description": "Find 100 bugs", "unlocked": True},
+            {"id": "night_owl", "name": "Night Owl", "description": "Use the app past midnight", "unlocked": True},
+            {"id": "perfectionist", "name": "Perfectionist", "description": "Resolve 50 issues", "unlocked": False},
+        ],
+        "daily_missions": [
+            {"id": "dm1", "name": "Scan 3 directories", "progress": 2, "target": 3, "xp_reward": 50},
+            {"id": "dm2", "name": "Resolve 5 issues", "progress": 3, "target": 5, "xp_reward": 75},
+            {"id": "dm3", "name": "Deploy 2 agents", "progress": 2, "target": 2, "xp_reward": 100, "completed": True},
+        ]
+    }
+
 # ==================== API ROUTES ====================
 
-# Root
 @api_router.get("/")
 async def root():
     return {"message": "Code City 2.0 Integration Hub", "version": "2.0.0", "status": "operational"}
 
-# Status Routes
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
     status_dict = input.model_dump()
@@ -414,12 +516,12 @@ async def get_status_checks():
 # Dashboard Stats
 @api_router.get("/dashboard/stats")
 async def get_dashboard_stats():
-    """Get aggregated stats for all dashboard cards"""
     cases = generate_mock_legal_cases()
     agents = generate_mock_agents()
     issues = generate_mock_code_issues()
     git = generate_mock_git_status()
     watcher = generate_mock_file_watcher()
+    gamification = get_gamification_stats()
     
     return {
         "equilex": {
@@ -449,14 +551,13 @@ async def get_dashboard_stats():
             "main_branch": git["main_branch"],
             "total_branches": len(git["branches"]),
             "submodules": len(git["submodules"])
-        }
+        },
+        "gamification": gamification
     }
 
-# EquiLex Routes - Legal Case Discovery
+# EquiLex Routes
 @api_router.get("/equilex/cases")
 async def get_legal_cases():
-    """Get all legal cases"""
-    # Try DB first, fallback to mock
     cases = await db.legal_cases.find({}, {"_id": 0}).to_list(100)
     if not cases:
         cases = generate_mock_legal_cases()
@@ -464,7 +565,6 @@ async def get_legal_cases():
 
 @api_router.post("/equilex/cases")
 async def create_legal_case(case: LegalCaseCreate):
-    """Create a new legal case"""
     case_obj = LegalCase(**case.model_dump())
     doc = case_obj.model_dump()
     doc['discovery_date'] = doc['discovery_date'].isoformat()
@@ -474,10 +574,8 @@ async def create_legal_case(case: LegalCaseCreate):
 
 @api_router.get("/equilex/cases/{case_id}")
 async def get_legal_case(case_id: str):
-    """Get a specific legal case"""
     case = await db.legal_cases.find_one({"id": case_id}, {"_id": 0})
     if not case:
-        # Check mock data
         cases = generate_mock_legal_cases()
         case = next((c for c in cases if c["id"] == case_id), None)
     if not case:
@@ -486,17 +584,15 @@ async def get_legal_case(case_id: str):
 
 @api_router.patch("/equilex/cases/{case_id}")
 async def update_legal_case(case_id: str, updates: Dict[str, Any]):
-    """Update a legal case"""
     updates["last_updated"] = datetime.now(timezone.utc).isoformat()
     result = await db.legal_cases.update_one({"id": case_id}, {"$set": updates})
     if result.modified_count == 0:
         return JSONResponse(status_code=404, content={"error": "Case not found"})
     return {"message": "Case updated", "case_id": case_id}
 
-# ModMind Routes - Agent Control
+# ModMind Routes
 @api_router.get("/modmind/agents")
 async def get_agents():
-    """Get all agents"""
     agents = await db.agents.find({}, {"_id": 0}).to_list(100)
     if not agents:
         agents = generate_mock_agents()
@@ -504,7 +600,6 @@ async def get_agents():
 
 @api_router.post("/modmind/agents")
 async def create_agent(agent: AgentCreate):
-    """Register a new agent"""
     agent_obj = Agent(**agent.model_dump())
     doc = agent_obj.model_dump()
     doc['last_heartbeat'] = doc['last_heartbeat'].isoformat()
@@ -513,7 +608,6 @@ async def create_agent(agent: AgentCreate):
 
 @api_router.get("/modmind/agents/{agent_id}")
 async def get_agent(agent_id: str):
-    """Get a specific agent"""
     agent = await db.agents.find_one({"id": agent_id}, {"_id": 0})
     if not agent:
         agents = generate_mock_agents()
@@ -524,9 +618,7 @@ async def get_agent(agent_id: str):
 
 @api_router.post("/modmind/agents/command")
 async def send_agent_command(command: AgentCommand):
-    """Send a command to an agent"""
     logger.info(f"Command received: {command.command} for agent {command.agent_id}")
-    # Simulate command execution
     return {
         "message": f"Command '{command.command}' sent to agent",
         "agent_id": command.agent_id,
@@ -536,17 +628,15 @@ async def send_agent_command(command: AgentCommand):
 
 @api_router.post("/modmind/agents/{agent_id}/heartbeat")
 async def agent_heartbeat(agent_id: str):
-    """Receive heartbeat from agent"""
     await db.agents.update_one(
         {"id": agent_id},
         {"$set": {"last_heartbeat": datetime.now(timezone.utc).isoformat(), "status": "online"}}
     )
     return {"message": "Heartbeat received", "agent_id": agent_id}
 
-# Syntax Routes - Code Quality
+# Syntax Routes
 @api_router.get("/syntax/issues")
 async def get_code_issues():
-    """Get all code issues"""
     issues = await db.code_issues.find({}, {"_id": 0}).to_list(100)
     if not issues:
         issues = generate_mock_code_issues()
@@ -554,9 +644,7 @@ async def get_code_issues():
 
 @api_router.post("/syntax/scan")
 async def start_code_scan(request: CodeScanRequest):
-    """Start a code scan"""
     scan_id = str(uuid.uuid4())
-    # Simulate scan results
     mock_issues = generate_mock_code_issues()
     result = CodeScanResult(
         scan_id=scan_id,
@@ -576,7 +664,6 @@ async def start_code_scan(request: CodeScanRequest):
 
 @api_router.get("/syntax/scans/{scan_id}")
 async def get_scan_result(scan_id: str):
-    """Get a specific scan result"""
     scan = await db.code_scans.find_one({"scan_id": scan_id}, {"_id": 0})
     if not scan:
         return JSONResponse(status_code=404, content={"error": "Scan not found"})
@@ -584,14 +671,12 @@ async def get_scan_result(scan_id: str):
 
 @api_router.patch("/syntax/issues/{issue_id}/resolve")
 async def resolve_issue(issue_id: str):
-    """Mark an issue as resolved"""
     result = await db.code_issues.update_one({"id": issue_id}, {"$set": {"resolved": True}})
-    return {"message": "Issue resolved", "issue_id": issue_id}
+    return {"message": "Issue resolved", "issue_id": issue_id, "xp_earned": 25}
 
 # Git Integration Routes
 @api_router.get("/git/status")
 async def get_git_status():
-    """Get Git repository status"""
     status = await db.git_status.find_one({}, {"_id": 0})
     if not status:
         status = generate_mock_git_status()
@@ -599,20 +684,17 @@ async def get_git_status():
 
 @api_router.get("/git/branches")
 async def get_git_branches():
-    """Get all branches"""
     status = generate_mock_git_status()
     return {"branches": status["branches"], "main_branch": status["main_branch"]}
 
 @api_router.get("/git/submodules")
 async def get_git_submodules():
-    """Get all submodules"""
     status = generate_mock_git_status()
     return {"submodules": status["submodules"]}
 
 # File Watcher Routes
 @api_router.get("/filewatcher/status")
 async def get_file_watcher_status():
-    """Get file watcher status"""
     status = await db.file_watcher.find_one({}, {"_id": 0})
     if not status:
         status = generate_mock_file_watcher()
@@ -620,19 +702,112 @@ async def get_file_watcher_status():
 
 @api_router.get("/filewatcher/files")
 async def get_watched_files():
-    """Get recently detected files"""
     status = generate_mock_file_watcher()
     return {"files": status["recent_files"], "total": status["files_detected"]}
 
 @api_router.post("/filewatcher/poll")
 async def poll_directory(directory: Optional[str] = None):
-    """Poll directory for new files"""
     watcher = generate_mock_file_watcher()
     return {
         "message": "Poll completed",
         "directory": directory or watcher["watch_directory"],
         "files_found": watcher["files_detected"],
         "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+
+# Voice Command Routes
+@api_router.post("/voice/command")
+async def process_voice_command(request: VoiceCommandRequest):
+    """Process a text-based voice command"""
+    parsed = parse_voice_command(request.command_text)
+    
+    response_messages = {
+        ("navigate", "go_to", "equilex"): "Opening EquiLex legal case discovery",
+        ("navigate", "go_to", "modmind"): "Opening ModMind agent control panel",
+        ("navigate", "go_to", "syntax"): "Opening Syntax code analysis",
+        ("navigate", "go_to", "git"): "Opening Git repository status",
+        ("navigate", "go_to", "filewatcher"): "Opening File Watcher",
+        ("navigate", "go_to", "home"): "Returning to dashboard",
+        ("action", "start_scan", "syntax"): "Starting code scan now",
+        ("action", "stop_agents", "modmind"): "Stopping all agents",
+        ("action", "start_agents", "modmind"): "Activating all agents",
+        ("action", "refresh", "all"): "Refreshing all data",
+        ("action", "poll_files", "filewatcher"): "Polling for new files",
+        ("query", "count", "equilex"): f"You have 3 total cases, 1 critical",
+        ("query", "count", "modmind"): f"5 agents total, 4 currently online",
+        ("query", "count", "syntax"): f"4 issues found, 1 critical",
+        ("query", "status", "all"): "System operational. All modules online.",
+        ("query", "critical", "all"): "1 critical legal case, 1 critical code issue requiring attention",
+        ("help", "show_help", None): "You can say: Go to EquiLex, Start scan, Show status, or navigate to any module",
+    }
+    
+    key = (parsed["intent"], parsed["action"], parsed["target"])
+    response_msg = response_messages.get(key, f"Command received: {request.command_text}")
+    
+    return VoiceCommandResponse(
+        original_text=request.command_text,
+        intent=parsed["intent"],
+        action=parsed["action"],
+        target=parsed["target"],
+        parameters=parsed["parameters"],
+        response_message=response_msg
+    )
+
+@api_router.post("/voice/transcribe")
+async def transcribe_audio(file: UploadFile = File(...)):
+    """Transcribe audio file to text using Whisper"""
+    try:
+        from emergentintegrations.llm.openai import OpenAISpeechToText
+        
+        stt = OpenAISpeechToText(api_key=os.getenv("EMERGENT_LLM_KEY"))
+        
+        # Save uploaded file temporarily
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".webm") as tmp:
+            content = await file.read()
+            tmp.write(content)
+            tmp_path = tmp.name
+        
+        # Transcribe
+        with open(tmp_path, "rb") as audio_file:
+            response = await stt.transcribe(
+                file=audio_file,
+                model="whisper-1",
+                response_format="json",
+                language="en"
+            )
+        
+        # Clean up
+        os.unlink(tmp_path)
+        
+        transcribed_text = response.text
+        
+        # Parse the command
+        parsed = parse_voice_command(transcribed_text)
+        
+        return {
+            "transcribed_text": transcribed_text,
+            "command": parsed
+        }
+        
+    except Exception as e:
+        logger.error(f"Transcription error: {e}")
+        return JSONResponse(
+            status_code=500,
+            content={"error": f"Transcription failed: {str(e)}"}
+        )
+
+# Gamification Routes
+@api_router.get("/gamification/stats")
+async def get_gamification_stats_route():
+    return get_gamification_stats()
+
+@api_router.post("/gamification/claim-reward/{mission_id}")
+async def claim_mission_reward(mission_id: str):
+    return {
+        "message": "Reward claimed!",
+        "mission_id": mission_id,
+        "xp_earned": 100,
+        "new_total_xp": 4850
     }
 
 # WebSocket for real-time updates
@@ -647,7 +822,6 @@ async def websocket_endpoint(websocket: WebSocket):
         while True:
             data = await websocket.receive_text()
             message = json.loads(data)
-            # Handle incoming messages
             if message.get("type") == "heartbeat":
                 await websocket.send_json({"type": "heartbeat_ack", "timestamp": datetime.now(timezone.utc).isoformat()})
             elif message.get("type") == "subscribe":
@@ -657,7 +831,6 @@ async def websocket_endpoint(websocket: WebSocket):
         logger.info(f"WebSocket client disconnected. Total clients: {len(connected_clients)}")
 
 async def broadcast_update(update_type: str, data: Dict):
-    """Broadcast update to all connected clients"""
     message = {"type": update_type, "data": data, "timestamp": datetime.now(timezone.utc).isoformat()}
     for client in connected_clients:
         try:
@@ -665,7 +838,6 @@ async def broadcast_update(update_type: str, data: Dict):
         except:
             pass
 
-# Include the router in the main app
 app.include_router(api_router)
 
 app.add_middleware(
