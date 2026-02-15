@@ -1,0 +1,136 @@
+{
+  "project_name": "Code City 2.0 Integration Hub",
+  "design_philosophy": {
+    "theme": "Cyberpunk / Tactical Terminal",
+    "core_concept": "The Deck",
+    "emotional_goal": "Power, Omniscience, Stealth",
+    "visual_style": "High-Contrast Dark Mode, Neon Accents, Scanlines, Glitch Effects",
+    "mobile_first": true
+  },
+  "typography": {
+    "headings": {
+      "font_family": "JetBrains Mono, monospace",
+      "weight": "700",
+      "letter_spacing": "-0.02em",
+      "usage": "Card Titles, Metrics, Status Indicators"
+    },
+    "body": {
+      "font_family": "Inter, sans-serif",
+      "weight": "400",
+      "usage": "Descriptions, Logs, Form Inputs"
+    },
+    "mono": {
+      "font_family": "JetBrains Mono, monospace",
+      "usage": "Code Snippets, Terminal Outputs, Data Values"
+    }
+  },
+  "colors": {
+    "background": {
+      "primary": "#050505",
+      "secondary": "#0A0A0A",
+      "tertiary": "#121212",
+      "overlay": "rgba(0, 0, 0, 0.8)"
+    },
+    "text": {
+      "primary": "#EDEDED",
+      "secondary": "#A1A1AA",
+      "muted": "#52525B",
+      "inverse": "#000000"
+    },
+    "accents": {
+      "primary": "#00F0FF", 
+      "secondary": "#39FF14", 
+      "destructive": "#FF003C", 
+      "warning": "#F7B500",
+      "info": "#0099FF"
+    },
+    "borders": {
+      "default": "#27272A",
+      "active": "#00F0FF",
+      "subtle": "rgba(255, 255, 255, 0.1)"
+    }
+  },
+  "layout": {
+    "grid_system": {
+      "mobile": "grid-cols-1 gap-4 p-4",
+      "tablet": "grid-cols-2 gap-6 p-6",
+      "desktop": "grid-cols-3 gap-8 p-8"
+    },
+    "container_style": "max-w-7xl mx-auto",
+    "spacing_scale": "Generous padding (p-6, p-8) inside cards to allow for 'breathing room' even in dense data views."
+  },
+  "components": {
+    "cards": {
+      "style": "Glassmorphism with Neon Borders",
+      "classes": "bg-black/40 backdrop-blur-xl border border-white/10 hover:border-primary/50 transition-all duration-300 shadow-[0_0_15px_rgba(0,0,0,0.5)]",
+      "features": "Optional 'scanline' overlay or corner accents."
+    },
+    "buttons": {
+      "primary": "bg-primary text-black font-bold uppercase tracking-widest hover:bg-primary/80 hover:shadow-[0_0_20px_rgba(0,240,255,0.5)] clip-path-polygon-[0_0,100%_0,100%_70%,90%_100%,0_100%]",
+      "secondary": "border border-primary text-primary hover:bg-primary/10 uppercase tracking-widest",
+      "ghost": "text-muted-foreground hover:text-primary hover:bg-white/5"
+    },
+    "inputs": {
+      "style": "Flat, dark, high contrast border",
+      "classes": "bg-black/50 border-white/20 focus:border-primary focus:ring-1 focus:ring-primary text-white placeholder:text-white/30 font-mono"
+    },
+    "status_indicators": {
+      "online": "bg-green-500 shadow-[0_0_10px_#22c55e]",
+      "offline": "bg-red-500 shadow-[0_0_10px_#ef4444]",
+      "idle": "bg-yellow-500 shadow-[0_0_10px_#eab308]"
+    }
+  },
+  "visual_enhancers": {
+    "scanlines": "pointer-events-none fixed inset-0 z-50 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_4px,3px_100%] opacity-20",
+    "glitch_effect": "Use on hover for titles or critical alerts.",
+    "glass_morphism": "backdrop-blur-md bg-black/60 border border-white/10"
+  },
+  "image_urls": {
+    "background_texture": {
+      "url": "https://images.unsplash.com/photo-1688377051459-aebb99b42bff?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzF8MHwxfHNlYXJjaHwxfHxjeWJlcnB1bmslMjBjaXR5JTIwbmlnaHQlMjBuZW9ufGVufDB8fHx8MTc3MTE1MzM5Nnww&ixlib=rb-4.1.0&q=85",
+      "description": "Dark Cyberpunk City Neon - Use as a subtle, darkened background image for the entire dashboard app wrapper."
+    },
+    "modmind_card": {
+      "url": "https://images.unsplash.com/photo-1764336312138-14a5368a6cd3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwxfHxkaWdpdGFsJTIwYnJhaW4lMjBnbG93aW5nJTIwbmV0d29ya3xlbnwwfHx8fDE3NzExNTM0MDF8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Neon Digital Brain - Use for ModMind Agent Control Card header or background."
+    },
+    "equilex_card": {
+      "url": "https://images.unsplash.com/photo-1639152446002-ffd04bd3d529?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzOTB8MHwxfHNlYXJjaHwzfHxkaWdpdGFsJTIwc2NhbGVzJTIwanVzdGljZSUyMGZ1dHVyaXN0aWN8ZW58MHx8fHwxNzcxMTUzNDA2fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract Data Block - Use for EquiLex Legal Discovery Card."
+    },
+    "syntax_card": {
+      "url": "https://images.unsplash.com/photo-1601987449451-362a28215c86?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzZ8MHwxfHNlYXJjaHwyfHxtYXRyaXglMjBjb2RlJTIwcmFpbiUyMGdyZWVufGVufDB8fHx8MTc3MTE1MzQwOXww&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract Green Pattern - Use for Syntax Card, but prefer a CSS-based Matrix animation if possible."
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. SETUP: Install 'lucide-react' for icons. Use 'JetBrains Mono' from Google Fonts.",
+    "2. THEME: Force DARK MODE. There is no light mode in the underground.",
+    "3. LAYOUT: Create a 'DashboardLayout' component that wraps the content with the 'scanlines' overlay and the city background image (darkened).",
+    "4. CARDS: Build a reusable 'CyberCard' component. It should have a 'glitch' hover effect on the border color.",
+    "5. NAVIGATION: For mobile, use a bottom sticky navigation bar with large touch targets (min 48px height).",
+    "6. DATA: Mock the JSON data for EquiLex, ModMind, and Syntax. Create a 'FileWatcher' service simulation that updates state every 5 seconds.",
+    "7. GIT: Visualise the Git status as a 'Tree' or 'Network Graph' using simple SVG lines or a library if available.",
+    "8. CRITICAL: Ensure all text has high contrast (APCA compliant). Use 'text-primary' (Neon Blue) for key metrics to make them pop against the black background."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy",
+    "Use glass-morphism effects with backdrop filters (12-24px blur)",
+    "You MUST NOT apply universal transition. Eg: transition: all. This results in breaking transforms. Always add transitions for specific interactive elements like button, input excluding transforms",
+    "You MUST NOT center align the app container, ie do not add .App { text-align: center; } in the css file. This disrupts the human natural reading flow of text",
+    "Always use modern button styles like pill-shaped, or sharp button with interaction animations & color relevant to the app style",
+    "NEVER: use AI assistant Emoji characters like 🤖🧠💭💡🔮🎯📚🎭🎬🎪🎉🎊🎁🎀🎂🍰🎈🎨🎰💰💵💳🏦💎🪙💸🤑📊📈📉💹🔢🏆🥇 etc for icons.",
+    "Every interaction needs micro-animations - hover states, transitions, parallax effects, and entrance animations. Static = dead.",
+    "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+    "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary.",
+    "Main agent relies on these image URLs. Missing categories (especially sponsor logos) = main agent will use placeholder text which is FORBIDDEN",
+    "Prioritize using pre-existing components from src/components/ui when applicable",
+    "Create new components that match the style and conventions of existing components when needed",
+    "Examine existing components to understand the project's component patterns before creating new ones",
+    "Components MUST use named exports (export const ComponentName = ...)",
+    "Pages MUST use default exports (export default function PageName() {...})",
+    "Use sonner for toasts. Sonner component are located in /app/src/components/ui/sonner.tsx"
+  ]
+}
