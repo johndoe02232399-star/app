@@ -247,6 +247,168 @@ const VoiceCommandBar = ({ onCommand, onNavigate }) => {
   );
 };
 
+// Gemini AI Chat Component
+const GeminiChat = ({ context = "general", onClose }) => {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [sessionId] = useState(() => `session-${Date.now()}`);
+  const messagesEndRef = useRef(null);
+  const { isListening, transcript, isSupported, startListening, stopListening } = useVoiceRecognition();
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  useEffect(() => {
+    if (!isListening && transcript) {
+      setInput(transcript);
+    }
+  }, [isListening, transcript]);
+
+  const sendMessage = async (messageText) => {
+    if (!messageText.trim()) return;
+    
+    const userMessage = { role: "user", content: messageText, timestamp: new Date().toISOString() };
+    setMessages(prev => [...prev, userMessage]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const response = await apiService.geminiChat(messageText, sessionId, context);
+      const aiMessage = { 
+        role: "assistant", 
+        content: response.data.response, 
+        timestamp: new Date().toISOString(),
+        context: response.data.context
+      };
+      setMessages(prev => [...prev, aiMessage]);
+
+      // Text-to-speech for AI response
+      if ('speechSynthesis' in window && response.data.response.length < 500) {
+        const utterance = new SpeechSynthesisUtterance(response.data.response);
+        utterance.rate = 1.0;
+        utterance.pitch = 0.9;
+        speechSynthesis.speak(utterance);
+      }
+    } catch (error) {
+      console.error("Gemini chat error:", error);
+      setMessages(prev => [...prev, { 
+        role: "error", 
+        content: "Failed to get response. Please try again.", 
+        timestamp: new Date().toISOString() 
+      }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    sendMessage(input);
+  };
+
+  const contextLabels = {
+    equilex: "EquiLex Legal AI",
+    modmind: "ModMind Agent AI",
+    syntax: "Syntax Code AI",
+    general: "Code City AI"
+  };
+
+  return (
+    <div className="gemini-chat-container" data-testid="gemini-chat">
+      <div className="gemini-chat-header">
+        <div className="gemini-header-info">
+          <Zap size={20} className="gemini-icon" />
+          <span className="gemini-title">{contextLabels[context] || "Gemini AI"}</span>
+        </div>
+        <button className="gemini-close-btn" onClick={onClose} data-testid="gemini-close">
+          <X size={18} />
+        </button>
+      </div>
+      
+      <div className="gemini-messages">
+        {messages.length === 0 && (
+          <div className="gemini-welcome">
+            <Zap size={32} />
+            <p>Ask me anything about {context === "general" ? "Code City" : contextLabels[context]}!</p>
+            <div className="gemini-suggestions">
+              {context === "equilex" && (
+                <>
+                  <button onClick={() => sendMessage("Summarize the critical cases")}>Summarize critical cases</button>
+                  <button onClick={() => sendMessage("What patterns do you see in complaints?")}>Find patterns</button>
+                </>
+              )}
+              {context === "modmind" && (
+                <>
+                  <button onClick={() => sendMessage("Which agents need attention?")}>Check agent health</button>
+                  <button onClick={() => sendMessage("Optimize my swarm configuration")}>Optimize swarm</button>
+                </>
+              )}
+              {context === "syntax" && (
+                <>
+                  <button onClick={() => sendMessage("What are the most critical issues?")}>Critical issues</button>
+                  <button onClick={() => sendMessage("How can I improve code quality?")}>Improve code</button>
+                </>
+              )}
+              {context === "general" && (
+                <>
+                  <button onClick={() => sendMessage("Give me a system status report")}>System status</button>
+                  <button onClick={() => sendMessage("What should I focus on today?")}>Today's priorities</button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        
+        {messages.map((msg, idx) => (
+          <div key={idx} className={`gemini-message ${msg.role}`}>
+            <div className="message-content">{msg.content}</div>
+            <div className="message-time">
+              {new Date(msg.timestamp).toLocaleTimeString()}
+            </div>
+          </div>
+        ))}
+        
+        {loading && (
+          <div className="gemini-message assistant loading">
+            <div className="loading-dots">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+      
+      <form onSubmit={handleSubmit} className="gemini-input-form">
+        <button
+          type="button"
+          className={`gemini-voice-btn ${isListening ? 'listening' : ''}`}
+          onClick={isListening ? stopListening : startListening}
+          disabled={!isSupported}
+        >
+          {isListening ? <Volume2 size={18} /> : <Mic size={18} />}
+        </button>
+        <input
+          type="text"
+          value={isListening ? transcript : input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={isListening ? "Listening..." : "Ask Gemini..."}
+          disabled={loading || isListening}
+          className="gemini-input"
+        />
+        <button type="submit" disabled={loading || !input.trim()} className="gemini-send-btn">
+          <ChevronRight size={20} />
+        </button>
+      </form>
+    </div>
+  );
+};
+
 // Cyber Card Component
 const CyberCard = ({ children, variant = "default", className = "", onClick }) => {
   return (
