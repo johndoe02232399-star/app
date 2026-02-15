@@ -810,6 +810,265 @@ async def claim_mission_reward(mission_id: str):
         "new_total_xp": 4850
     }
 
+# ==================== GEMINI AI WRAPPER ====================
+
+# Gemini Chat Models
+class GeminiChatRequest(BaseModel):
+    message: str
+    session_id: Optional[str] = None
+    context: Optional[str] = None  # equilex, modmind, syntax, general
+    include_history: bool = True
+
+class GeminiChatResponse(BaseModel):
+    response: str
+    session_id: str
+    context: str
+    tokens_used: Optional[int] = None
+
+class GeminiAnalysisRequest(BaseModel):
+    content: str
+    analysis_type: str  # code_review, legal_summary, threat_analysis, agent_config
+    options: Dict[str, Any] = {}
+
+class GeminiAnalysisResponse(BaseModel):
+    analysis: str
+    analysis_type: str
+    insights: List[str] = []
+    recommendations: List[str] = []
+    severity: Optional[str] = None
+    confidence: float = 0.0
+
+# Store chat sessions in memory (use MongoDB for production)
+gemini_sessions: Dict[str, List[Dict]] = {}
+
+def get_system_prompt(context: str) -> str:
+    """Get context-specific system prompt for Gemini"""
+    prompts = {
+        "equilex": """You are EquiLex AI, a legal case discovery assistant for Code City 2.0.
+You help analyze legal cases, consumer complaints, and regulatory violations.
+Respond concisely and professionally. Focus on:
+- Case severity assessment
+- Pattern detection in complaints
+- Actionable legal insights
+- Risk evaluation
+Keep responses under 200 words unless asked for detail.""",
+        
+        "modmind": """You are ModMind AI, an autonomous agent orchestration assistant for Code City 2.0.
+You help manage and optimize AI agents (reapers, harvesters, scouts, threat modelers).
+Focus on:
+- Agent status and health monitoring
+- Task optimization recommendations
+- Swarm coordination strategies
+- Security protocols
+Respond in a tactical, efficient manner. Keep responses action-oriented.""",
+        
+        "syntax": """You are Syntax AI, a code quality and security analysis assistant for Code City 2.0.
+You specialize in:
+- Code vulnerability detection
+- Loop and performance issue identification
+- Security best practices
+- Refactoring suggestions
+Provide specific, actionable code improvement advice. Be direct and technical.""",
+        
+        "general": """You are Code City 2.0 AI, the central intelligence for the Integration Hub.
+You assist with navigation, system status, and cross-module coordination.
+The user may have accessibility needs (difficulty typing), so:
+- Keep responses concise and clear
+- Offer voice-friendly summaries
+- Suggest next actions proactively
+Be helpful, efficient, and supportive."""
+    }
+    return prompts.get(context, prompts["general"])
+
+@api_router.post("/gemini/chat", response_model=GeminiChatResponse)
+async def gemini_chat(request: GeminiChatRequest):
+    """Live Gemini AI chat endpoint"""
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        session_id = request.session_id or str(uuid.uuid4())
+        context = request.context or "general"
+        
+        # Initialize chat with Gemini
+        chat = LlmChat(
+            api_key=os.getenv("EMERGENT_LLM_KEY"),
+            session_id=session_id,
+            system_message=get_system_prompt(context)
+        ).with_model("gemini", "gemini-3-flash-preview")
+        
+        # Build message with history context if available
+        message_text = request.message
+        if request.include_history and session_id in gemini_sessions:
+            recent_history = gemini_sessions[session_id][-5:]  # Last 5 messages
+            history_context = "\n".join([f"User: {m['user']}\nAI: {m['ai']}" for m in recent_history])
+            message_text = f"Previous conversation:\n{history_context}\n\nCurrent message: {request.message}"
+        
+        # Send message
+        user_message = UserMessage(text=message_text)
+        response = await chat.send_message(user_message)
+        
+        # Store in session history
+        if session_id not in gemini_sessions:
+            gemini_sessions[session_id] = []
+        gemini_sessions[session_id].append({
+            "user": request.message,
+            "ai": response,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        })
+        
+        # Also store in MongoDB for persistence
+        await db.gemini_chat_history.insert_one({
+            "session_id": session_id,
+            "context": context,
+            "user_message": request.message,
+            "ai_response": response,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        })
+        
+        return GeminiChatResponse(
+            response=response,
+            session_id=session_id,
+            context=context
+        )
+        
+    except Exception as e:
+        logger.error(f"Gemini chat error: {e}")
+        return JSONResponse(
+            status_code=500,
+            content={"error": f"Gemini chat failed: {str(e)}"}
+        )
+
+@api_router.post("/gemini/analyze", response_model=GeminiAnalysisResponse)
+async def gemini_analyze(request: GeminiAnalysisRequest):
+    """Gemini AI analysis endpoint for code, legal, and threat analysis"""
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        analysis_prompts = {
+            "code_review": f"""Analyze this code for security vulnerabilities, bugs, and improvements:
+
+```
+{request.content}
+```
+
+Respond in JSON format:
+{{"analysis": "brief summary", "insights": ["insight1", "insight2"], "recommendations": ["rec1", "rec2"], "severity": "critical/high/medium/low", "confidence": 0.0-1.0}}""",
+            
+            "legal_summary": f"""Summarize this legal case/complaint for quick review:
+
+{request.content}
+
+Respond in JSON format:
+{{"analysis": "case summary", "insights": ["key finding 1", "key finding 2"], "recommendations": ["action1", "action2"], "severity": "critical/high/medium/low", "confidence": 0.0-1.0}}""",
+            
+            "threat_analysis": f"""Analyze this for security threats and vulnerabilities:
+
+{request.content}
+
+Respond in JSON format:
+{{"analysis": "threat assessment", "insights": ["threat1", "threat2"], "recommendations": ["mitigation1", "mitigation2"], "severity": "critical/high/medium/low", "confidence": 0.0-1.0}}""",
+            
+            "agent_config": f"""Analyze this agent configuration for optimization:
+
+{request.content}
+
+Respond in JSON format:
+{{"analysis": "config assessment", "insights": ["optimization1", "optimization2"], "recommendations": ["change1", "change2"], "severity": "info", "confidence": 0.0-1.0}}"""
+        }
+        
+        prompt = analysis_prompts.get(request.analysis_type, analysis_prompts["code_review"])
+        
+        chat = LlmChat(
+            api_key=os.getenv("EMERGENT_LLM_KEY"),
+            session_id=f"analysis-{uuid.uuid4()}",
+            system_message="You are a security and code analysis AI. Always respond in valid JSON format."
+        ).with_model("gemini", "gemini-3-flash-preview")
+        
+        user_message = UserMessage(text=prompt)
+        response = await chat.send_message(user_message)
+        
+        # Try to parse JSON response
+        try:
+            # Clean response - remove markdown code blocks if present
+            clean_response = response.strip()
+            if clean_response.startswith("```"):
+                clean_response = clean_response.split("```")[1]
+                if clean_response.startswith("json"):
+                    clean_response = clean_response[4:]
+            clean_response = clean_response.strip()
+            
+            parsed = json.loads(clean_response)
+            return GeminiAnalysisResponse(
+                analysis=parsed.get("analysis", response),
+                analysis_type=request.analysis_type,
+                insights=parsed.get("insights", []),
+                recommendations=parsed.get("recommendations", []),
+                severity=parsed.get("severity"),
+                confidence=float(parsed.get("confidence", 0.8))
+            )
+        except json.JSONDecodeError:
+            # Return raw response if JSON parsing fails
+            return GeminiAnalysisResponse(
+                analysis=response,
+                analysis_type=request.analysis_type,
+                insights=[],
+                recommendations=[],
+                confidence=0.7
+            )
+        
+    except Exception as e:
+        logger.error(f"Gemini analysis error: {e}")
+        return JSONResponse(
+            status_code=500,
+            content={"error": f"Analysis failed: {str(e)}"}
+        )
+
+@api_router.get("/gemini/sessions/{session_id}")
+async def get_gemini_session(session_id: str):
+    """Get chat history for a session"""
+    history = await db.gemini_chat_history.find(
+        {"session_id": session_id},
+        {"_id": 0}
+    ).sort("timestamp", 1).to_list(100)
+    
+    return {
+        "session_id": session_id,
+        "messages": history,
+        "total": len(history)
+    }
+
+@api_router.delete("/gemini/sessions/{session_id}")
+async def clear_gemini_session(session_id: str):
+    """Clear chat history for a session"""
+    if session_id in gemini_sessions:
+        del gemini_sessions[session_id]
+    await db.gemini_chat_history.delete_many({"session_id": session_id})
+    return {"message": "Session cleared", "session_id": session_id}
+
+@api_router.post("/gemini/quick-ask")
+async def gemini_quick_ask(question: str):
+    """Quick one-off question to Gemini without session tracking"""
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        
+        chat = LlmChat(
+            api_key=os.getenv("EMERGENT_LLM_KEY"),
+            session_id=f"quick-{uuid.uuid4()}",
+            system_message="You are a helpful AI assistant for Code City 2.0. Be concise and direct."
+        ).with_model("gemini", "gemini-3-flash-preview")
+        
+        user_message = UserMessage(text=question)
+        response = await chat.send_message(user_message)
+        
+        return {"question": question, "answer": response}
+        
+    except Exception as e:
+        logger.error(f"Quick ask error: {e}")
+        return JSONResponse(
+            status_code=500,
+            content={"error": f"Quick ask failed: {str(e)}"}
+        )
+
 # WebSocket for real-time updates
 connected_clients: List[WebSocket] = []
 
