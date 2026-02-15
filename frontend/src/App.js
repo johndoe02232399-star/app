@@ -1277,12 +1277,76 @@ const Dashboard = () => {
             <div className="loading-spinner" />
           </div>
         ) : (
+        {/* City View Mode */}
+        {activeTab === 'city' ? (
+          <div style={{ 
+            position: 'fixed', 
+            inset: 0, 
+            zIndex: 50,
+            background: '#050505'
+          }}>
+            <Suspense fallback={
+              <div style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'center', 
+                height: '100vh',
+                color: '#39FF14',
+                fontFamily: 'JetBrains Mono'
+              }}>
+                Loading Code City...
+              </div>
+            }>
+              <CodeCity />
+            </Suspense>
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              style={{
+                position: 'absolute',
+                top: '1rem',
+                right: '1rem',
+                background: 'rgba(0,0,0,0.8)',
+                border: '2px solid #FF0800',
+                color: '#FF0800',
+                padding: '0.5rem 1rem',
+                cursor: 'pointer',
+                fontFamily: 'JetBrains Mono',
+                zIndex: 200
+              }}
+            >
+              EXIT CITY
+            </button>
+          </div>
+        ) : (
           <div className="card-grid">
             <EquilexCard data={stats?.equilex} onViewDetails={handleViewDetails} onNavigate={handleNavigate} />
             <ModmindCard data={stats?.modmind} onViewDetails={handleViewDetails} onNavigate={handleNavigate} />
             <SyntaxCard data={stats?.syntax} onViewDetails={handleViewDetails} onNavigate={handleNavigate} />
             <GitStatusCard />
             <FileWatcherCard />
+            
+            {/* Enter City Card */}
+            <CyberCard variant="default" className="full-width" onClick={() => setActiveTab('city')}>
+              <div className="card-header">
+                <div className="card-title-section">
+                  <div className="card-icon" style={{ color: '#00F0FF' }}>
+                    <Building2 size={28} />
+                  </div>
+                  <div>
+                    <h3 className="card-title">Enter Code City</h3>
+                    <p className="card-subtitle">3D Codebase Visualization</p>
+                  </div>
+                </div>
+              </div>
+              <div className="card-body" style={{ textAlign: 'center', padding: '2rem' }}>
+                <p style={{ color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                  Explore your codebase as a living city. Buildings represent files, districts represent modules.
+                </p>
+                <button className="card-action-btn" style={{ margin: '0 auto' }}>
+                  ENTER CITY <ChevronRight size={14} style={{ display: 'inline', marginLeft: '0.5rem' }} />
+                </button>
+              </div>
+            </CyberCard>
             
             {/* Daily Missions Card */}
             {gamification?.daily_missions && (
