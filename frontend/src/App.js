@@ -1080,6 +1080,33 @@ const MobileNav = ({ activeTab, setActiveTab }) => {
   );
 };
 
+// Checkpoint Badge Component
+const CheckpointBadge = ({ checkpoint, onClose }) => {
+  if (!checkpoint) return null;
+  
+  return (
+    <div className="checkpoint-badge" onClick={onClose}>
+      Checkpoint: {checkpoint.name}
+    </div>
+  );
+};
+
+// Particle Container Component
+const ParticleContainer = ({ particles }) => (
+  <div className="particle-container">
+    {particles.map((particle) => (
+      <div
+        key={particle.id}
+        className="particle"
+        style={{
+          left: `${particle.left}%`,
+          animationDelay: `${particle.delay}s`,
+        }}
+      />
+    ))}
+  </div>
+);
+
 // Main Dashboard Component
 const Dashboard = () => {
   const [stats, setStats] = useState(null);
@@ -1089,6 +1116,26 @@ const Dashboard = () => {
   const [showVoiceBar, setShowVoiceBar] = useState(true);
   const [showGeminiChat, setShowGeminiChat] = useState(false);
   const [geminiContext, setGeminiContext] = useState("general");
+  const [lastCheckpoint, setLastCheckpoint] = useState(null);
+  const [showCheckpointBadge, setShowCheckpointBadge] = useState(false);
+
+  // Use custom hooks
+  const { particles, triggerParticles } = useParticleEffect();
+  const { shaking, triggerShake } = useScreenShake();
+  
+  const handleTilt = useCallback((direction) => {
+    console.log('Tilt:', direction);
+    // Navigate based on tilt
+    const tabs = ["dashboard", "equilex", "modmind", "syntax", "gemini"];
+    const currentIndex = tabs.indexOf(activeTab);
+    if (direction === 'right' && currentIndex < tabs.length - 1) {
+      setActiveTab(tabs[currentIndex + 1]);
+    } else if (direction === 'left' && currentIndex > 0) {
+      setActiveTab(tabs[currentIndex - 1]);
+    }
+  }, [activeTab]);
+  
+  const { tiltEnabled, setTiltEnabled, tiltData } = useTiltNavigation(handleTilt);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -1116,6 +1163,20 @@ const Dashboard = () => {
       setGeminiContext(activeTab);
     }
   }, [activeTab]);
+
+  // Create checkpoint function
+  const createCheckpoint = async (name) => {
+    try {
+      const response = await apiService.createCheckpoint(name, `Checkpoint at ${new Date().toLocaleString()}`, [activeTab]);
+      setLastCheckpoint(response.data);
+      setShowCheckpointBadge(true);
+      triggerParticles(30);
+      triggerShake();
+      setTimeout(() => setShowCheckpointBadge(false), 3000);
+    } catch (error) {
+      console.error('Failed to create checkpoint:', error);
+    }
+  };
 
   const handleViewDetails = (type, data = null) => {
     setDetailPanel({ isOpen: true, type, data });
