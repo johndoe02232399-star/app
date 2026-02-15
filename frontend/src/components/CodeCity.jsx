@@ -1,455 +1,346 @@
-import { useRef, useState, useMemo, useEffect, Suspense } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Text, Html, PerspectiveCamera } from '@react-three/drei';
-import * as THREE from 'three';
-import { create } from 'zustand';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 
-// Zustand store for city state
-const useCityStore = create((set, get) => ({
-  buildings: [],
-  selectedBuilding: null,
-  hoveredBuilding: null,
-  cityStats: {
-    totalFiles: 0,
-    totalLines: 0,
-    bugs: 0,
-    coverage: 0
-  },
-  setBuildings: (buildings) => set({ buildings }),
-  selectBuilding: (id) => set({ selectedBuilding: id }),
-  hoverBuilding: (id) => set({ hoveredBuilding: id }),
-  setCityStats: (stats) => set({ cityStats: stats })
-}));
+// Isometric CSS-based Code City visualization
+const CodeCity2D = () => {
+  const [hoveredBuilding, setHoveredBuilding] = useState(null);
+  const [selectedBuilding, setSelectedBuilding] = useState(null);
+  const [rotation, setRotation] = useState(0);
 
-// Generate mock city data from code metrics
-const generateCityData = (modules) => {
-  const buildings = [];
-  const districts = [
-    { name: 'equilex', x: -15, z: -15, color: '#ADFF2F', type: 'legal' },
-    { name: 'modmind', x: 15, z: -15, color: '#39FF14', type: 'agents' },
-    { name: 'syntax', x: -15, z: 15, color: '#FF0800', type: 'code' },
-    { name: 'obelisk', x: 0, z: 0, color: '#FFEF00', type: 'core' },
-    { name: 'watcher', x: 15, z: 15, color: '#BF00FF', type: 'io' },
-  ];
+  // Generate mock city data
+  const cityData = useMemo(() => {
+    const districts = [
+      { name: 'equilex', x: 100, y: 100, color: '#ADFF2F', label: 'EquiLex' },
+      { name: 'modmind', x: 400, y: 100, color: '#39FF14', label: 'ModMind' },
+      { name: 'syntax', x: 100, y: 350, color: '#FF0800', label: 'Syntax' },
+      { name: 'obelisk', x: 250, y: 225, color: '#00F0FF', label: 'Obelisk' },
+      { name: 'watcher', x: 400, y: 350, color: '#BF00FF', label: 'Watcher' },
+    ];
 
-  districts.forEach((district, di) => {
-    // Main district tower
-    buildings.push({
-      id: `${district.name}-main`,
-      name: district.name.toUpperCase(),
-      type: 'tower',
-      x: district.x,
-      z: district.z,
-      height: 8 + Math.random() * 4,
-      width: 3,
-      depth: 3,
-      color: district.color,
-      lines: Math.floor(500 + Math.random() * 2000),
-      bugs: Math.floor(Math.random() * 5),
-      coverage: Math.floor(60 + Math.random() * 40),
-      complexity: Math.random(),
-      isHot: Math.random() > 0.7,
-      district: district.name
+    const buildings = [];
+    
+    districts.forEach((district) => {
+      // Main tower
+      buildings.push({
+        id: `${district.name}-main`,
+        name: district.label,
+        x: district.x,
+        y: district.y,
+        width: 60,
+        height: district.name === 'obelisk' ? 180 : 80 + Math.random() * 60,
+        color: district.color,
+        type: 'tower',
+        district: district.name,
+        lines: Math.floor(800 + Math.random() * 2000),
+        bugs: Math.floor(Math.random() * 4),
+        coverage: Math.floor(50 + Math.random() * 50),
+      });
+
+      // Surrounding buildings
+      const angles = [0, 60, 120, 180, 240, 300];
+      angles.forEach((angle, i) => {
+        const rad = (angle * Math.PI) / 180;
+        const distance = 70 + Math.random() * 30;
+        buildings.push({
+          id: `${district.name}-${i}`,
+          name: `${district.name}_${i}.py`,
+          x: district.x + Math.cos(rad) * distance,
+          y: district.y + Math.sin(rad) * distance * 0.5,
+          width: 25 + Math.random() * 20,
+          height: 30 + Math.random() * 50,
+          color: district.color,
+          type: 'building',
+          district: district.name,
+          lines: Math.floor(100 + Math.random() * 500),
+          bugs: Math.random() > 0.8 ? 1 : 0,
+          coverage: Math.floor(30 + Math.random() * 70),
+        });
+      });
     });
 
-    // Surrounding buildings in district
-    for (let i = 0; i < 5 + Math.floor(Math.random() * 5); i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      const radius = 5 + Math.random() * 3;
-      buildings.push({
-        id: `${district.name}-${i}`,
-        name: `${district.name}_module_${i}`,
-        type: 'building',
-        x: district.x + Math.cos(angle) * radius,
-        z: district.z + Math.sin(angle) * radius,
-        height: 1 + Math.random() * 5,
-        width: 1 + Math.random() * 1.5,
-        depth: 1 + Math.random() * 1.5,
-        color: district.color,
-        lines: Math.floor(100 + Math.random() * 500),
-        bugs: Math.floor(Math.random() * 3),
-        coverage: Math.floor(40 + Math.random() * 60),
-        complexity: Math.random(),
-        isHot: Math.random() > 0.8,
-        district: district.name
-      });
-    }
-  });
-
-  // Add The Obelisk as the central monument
-  buildings.push({
-    id: 'the-obelisk',
-    name: 'THE OBELISK',
-    type: 'obelisk',
-    x: 0,
-    z: 0,
-    height: 15,
-    width: 2,
-    depth: 2,
-    color: '#00F0FF',
-    lines: 5000,
-    bugs: 0,
-    coverage: 95,
-    complexity: 0.1,
-    isHot: false,
-    district: 'core'
-  });
-
-  return buildings;
-};
-
-// Individual Building Component
-const Building = ({ data, isSelected, isHovered, onClick, onHover }) => {
-  const meshRef = useRef();
-  const [hoverScale, setHoverScale] = useState(1);
-  
-  useFrame((state) => {
-    if (meshRef.current) {
-      // Gentle floating animation
-      meshRef.current.position.y = data.height / 2 + Math.sin(state.clock.elapsedTime * 2 + data.x) * 0.05;
-      
-      // Scale animation on hover
-      const targetScale = isHovered ? 1.1 : 1;
-      meshRef.current.scale.x = THREE.MathUtils.lerp(meshRef.current.scale.x, targetScale, 0.1);
-      meshRef.current.scale.z = THREE.MathUtils.lerp(meshRef.current.scale.z, targetScale, 0.1);
-      
-      // Pulsing for hot buildings (bugs)
-      if (data.isHot || data.bugs > 0) {
-        const pulse = Math.sin(state.clock.elapsedTime * 4) * 0.1 + 1;
-        meshRef.current.scale.y = pulse;
-      }
-    }
-  });
-
-  // Color based on coverage
-  const coverageColor = useMemo(() => {
-    const hue = (data.coverage / 100) * 0.33; // 0 = red, 0.33 = green
-    return new THREE.Color().setHSL(hue, 1, 0.5);
-  }, [data.coverage]);
-
-  const buildingColor = isSelected ? '#FFFFFF' : (isHovered ? '#FFEF00' : data.color);
-
-  return (
-    <group position={[data.x, 0, data.z]}>
-      {/* Building body */}
-      <mesh
-        ref={meshRef}
-        onClick={(e) => { e.stopPropagation(); onClick(data.id); }}
-        onPointerOver={(e) => { e.stopPropagation(); onHover(data.id); }}
-        onPointerOut={() => onHover(null)}
-        castShadow
-        receiveShadow
-      >
-        {data.type === 'obelisk' ? (
-          <coneGeometry args={[data.width, data.height, 4]} />
-        ) : (
-          <boxGeometry args={[data.width, data.height, data.depth]} />
-        )}
-        <meshStandardMaterial 
-          color={buildingColor}
-          emissive={data.isHot ? '#FF0000' : (isHovered ? '#FFEF00' : '#000000')}
-          emissiveIntensity={data.isHot ? 0.5 : (isHovered ? 0.3 : 0)}
-          metalness={0.3}
-          roughness={0.7}
-        />
-      </mesh>
-
-      {/* Bug indicator (fire) */}
-      {data.bugs > 0 && (
-        <pointLight
-          position={[0, data.height + 1, 0]}
-          color="#FF0000"
-          intensity={data.bugs * 2}
-          distance={5}
-        />
-      )}
-
-      {/* Label on hover/select */}
-      {(isHovered || isSelected) && (
-        <Html
-          position={[0, data.height + 2, 0]}
-          center
-          style={{
-            pointerEvents: 'none',
-            whiteSpace: 'nowrap'
-          }}
-        >
-          <div style={{
-            background: 'rgba(0,0,0,0.9)',
-            border: `2px solid ${data.color}`,
-            padding: '8px 12px',
-            fontFamily: 'JetBrains Mono, monospace',
-            fontSize: '12px',
-            color: '#EDEDED',
-            textAlign: 'center'
-          }}>
-            <div style={{ color: data.color, fontWeight: 'bold', marginBottom: '4px' }}>
-              {data.name}
-            </div>
-            <div style={{ fontSize: '10px', opacity: 0.8 }}>
-              {data.lines} LOC | {data.coverage}% coverage
-              {data.bugs > 0 && <span style={{ color: '#FF0000' }}> | {data.bugs} bugs</span>}
-            </div>
-          </div>
-        </Html>
-      )}
-    </group>
-  );
-};
-
-// Road/Connection between districts
-const Road = ({ from, to, intensity }) => {
-  const points = useMemo(() => {
-    return [
-      new THREE.Vector3(from.x, 0.1, from.z),
-      new THREE.Vector3(to.x, 0.1, to.z)
-    ];
-  }, [from, to]);
-
-  return (
-    <line>
-      <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          count={2}
-          array={new Float32Array([from.x, 0.1, from.z, to.x, 0.1, to.z])}
-          itemSize={3}
-        />
-      </bufferGeometry>
-      <lineBasicMaterial 
-        color={intensity > 0.5 ? '#FF0800' : '#39FF14'} 
-        opacity={0.5 + intensity * 0.5}
-        transparent
-        linewidth={2}
-      />
-    </line>
-  );
-};
-
-// Ground plane
-const Ground = () => {
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-      <planeGeometry args={[100, 100]} />
-      <meshStandardMaterial 
-        color="#0A0A0A"
-        metalness={0.8}
-        roughness={0.2}
-      />
-    </mesh>
-  );
-};
-
-// Grid overlay
-const GridOverlay = () => {
-  return (
-    <gridHelper 
-      args={[100, 50, '#1a1a1a', '#1a1a1a']} 
-      position={[0, 0.01, 0]}
-    />
-  );
-};
-
-// Ambient particles (data flowing)
-const DataParticles = () => {
-  const particlesRef = useRef();
-  const count = 200;
-  
-  const positions = useMemo(() => {
-    const pos = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 60;
-      pos[i * 3 + 1] = Math.random() * 20;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 60;
-    }
-    return pos;
+    return buildings;
   }, []);
 
-  useFrame((state) => {
-    if (particlesRef.current) {
-      particlesRef.current.rotation.y = state.clock.elapsedTime * 0.02;
-      const positions = particlesRef.current.geometry.attributes.position.array;
-      for (let i = 0; i < count; i++) {
-        positions[i * 3 + 1] += 0.02;
-        if (positions[i * 3 + 1] > 20) {
-          positions[i * 3 + 1] = 0;
-        }
-      }
-      particlesRef.current.geometry.attributes.position.needsUpdate = true;
-    }
-  });
+  // Stats
+  const stats = useMemo(() => ({
+    totalBuildings: cityData.length,
+    totalLines: cityData.reduce((sum, b) => sum + b.lines, 0),
+    totalBugs: cityData.reduce((sum, b) => sum + b.bugs, 0),
+    avgCoverage: Math.round(cityData.reduce((sum, b) => sum + b.coverage, 0) / cityData.length),
+  }), [cityData]);
 
-  return (
-    <points ref={particlesRef}>
-      <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          count={count}
-          array={positions}
-          itemSize={3}
-        />
-      </bufferGeometry>
-      <pointsMaterial
-        size={0.1}
-        color="#39FF14"
-        transparent
-        opacity={0.6}
-        sizeAttenuation
-      />
-    </points>
-  );
-};
-
-// Camera controller with smooth follow
-const CameraController = ({ target }) => {
-  const { camera } = useThree();
-  
-  useEffect(() => {
-    if (target) {
-      // Smooth camera movement would go here
-    }
-  }, [target, camera]);
-
-  return null;
-};
-
-// Main City Scene
-const CityScene = ({ onBuildingSelect }) => {
-  const buildings = useCityStore((state) => state.buildings);
-  const selectedBuilding = useCityStore((state) => state.selectedBuilding);
-  const hoveredBuilding = useCityStore((state) => state.hoveredBuilding);
-  const selectBuilding = useCityStore((state) => state.selectBuilding);
-  const hoverBuilding = useCityStore((state) => state.hoverBuilding);
-
-  const handleBuildingClick = (id) => {
-    selectBuilding(id);
-    const building = buildings.find(b => b.id === id);
-    if (building && onBuildingSelect) {
-      onBuildingSelect(building);
-    }
-  };
-
-  // Generate roads between districts
-  const roads = useMemo(() => {
-    const mainBuildings = buildings.filter(b => b.type === 'tower' || b.type === 'obelisk');
-    const connections = [];
-    
-    // Connect each district to the obelisk
-    const obelisk = mainBuildings.find(b => b.type === 'obelisk');
-    if (obelisk) {
-      mainBuildings.forEach(b => {
-        if (b.type === 'tower') {
-          connections.push({
-            from: { x: obelisk.x, z: obelisk.z },
-            to: { x: b.x, z: b.z },
-            intensity: Math.random()
-          });
-        }
-      });
-    }
-    
-    return connections;
-  }, [buildings]);
-
-  return (
-    <>
-      {/* Lighting */}
-      <ambientLight intensity={0.3} />
-      <directionalLight 
-        position={[50, 50, 50]} 
-        intensity={1}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-      />
-      <pointLight position={[0, 20, 0]} color="#00F0FF" intensity={0.5} />
-      
-      {/* Environment */}
-      <fog attach="fog" args={['#000000', 30, 80]} />
-      <color attach="background" args={['#050505']} />
-      
-      {/* Ground and grid */}
-      <Ground />
-      <GridOverlay />
-      
-      {/* Data particles */}
-      <DataParticles />
-      
-      {/* Roads */}
-      {roads.map((road, i) => (
-        <Road key={i} {...road} />
-      ))}
-      
-      {/* Buildings */}
-      {buildings.map((building) => (
-        <Building
-          key={building.id}
-          data={building}
-          isSelected={selectedBuilding === building.id}
-          isHovered={hoveredBuilding === building.id}
-          onClick={handleBuildingClick}
-          onHover={hoverBuilding}
-        />
-      ))}
-      
-      {/* Controls */}
-      <OrbitControls
-        enablePan={true}
-        enableZoom={true}
-        enableRotate={true}
-        maxPolarAngle={Math.PI / 2.1}
-        minDistance={5}
-        maxDistance={60}
-        target={[0, 0, 0]}
-      />
-    </>
-  );
-};
-
-// Stats HUD overlay
-const CityStatsHUD = () => {
-  const cityStats = useCityStore((state) => state.cityStats);
-  const buildings = useCityStore((state) => state.buildings);
-
-  const stats = useMemo(() => {
-    return {
-      totalBuildings: buildings.length,
-      totalLines: buildings.reduce((sum, b) => sum + b.lines, 0),
-      totalBugs: buildings.reduce((sum, b) => sum + b.bugs, 0),
-      avgCoverage: Math.round(buildings.reduce((sum, b) => sum + b.coverage, 0) / buildings.length) || 0,
-      hotspots: buildings.filter(b => b.isHot).length
-    };
-  }, [buildings]);
+  // Sort buildings by Y for proper layering
+  const sortedBuildings = useMemo(() => {
+    return [...cityData].sort((a, b) => a.y - b.y);
+  }, [cityData]);
 
   return (
     <div style={{
-      position: 'absolute',
-      top: '1rem',
-      left: '1rem',
-      background: 'rgba(0,0,0,0.85)',
-      border: '2px solid #39FF14',
-      padding: '1rem',
-      fontFamily: 'JetBrains Mono, monospace',
-      fontSize: '0.75rem',
-      color: '#EDEDED',
-      zIndex: 100,
-      minWidth: '200px'
+      width: '100%',
+      height: '100%',
+      background: 'linear-gradient(180deg, #0a0a0a 0%, #050505 100%)',
+      position: 'relative',
+      overflow: 'hidden',
     }}>
-      <div style={{ color: '#39FF14', fontWeight: 'bold', marginBottom: '0.5rem', fontSize: '1rem' }}>
-        CITY STATS
+      {/* Grid pattern */}
+      <svg width="100%" height="100%" style={{ position: 'absolute', opacity: 0.1 }}>
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#39FF14" strokeWidth="0.5"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grid)" />
+      </svg>
+
+      {/* City canvas */}
+      <div style={{
+        position: 'relative',
+        width: '600px',
+        height: '600px',
+        margin: '2rem auto',
+        transform: `perspective(1000px) rotateX(45deg) rotateZ(${rotation}deg)`,
+        transformStyle: 'preserve-3d',
+        transition: 'transform 0.5s ease',
+      }}>
+        {/* Ground plane */}
+        <div style={{
+          position: 'absolute',
+          width: '100%',
+          height: '100%',
+          background: 'rgba(20, 20, 20, 0.8)',
+          border: '2px solid #1a1a1a',
+          borderRadius: '8px',
+        }} />
+
+        {/* Buildings */}
+        {sortedBuildings.map((building) => (
+          <Building
+            key={building.id}
+            data={building}
+            isHovered={hoveredBuilding === building.id}
+            isSelected={selectedBuilding === building.id}
+            onHover={setHoveredBuilding}
+            onClick={setSelectedBuilding}
+          />
+        ))}
+
+        {/* Connection lines */}
+        <svg style={{ position: 'absolute', width: '100%', height: '100%', pointerEvents: 'none' }}>
+          {cityData.filter(b => b.type === 'tower' && b.district !== 'obelisk').map((tower) => {
+            const obelisk = cityData.find(b => b.district === 'obelisk');
+            return (
+              <line
+                key={`line-${tower.id}`}
+                x1={tower.x + tower.width / 2}
+                y1={tower.y}
+                x2={obelisk.x + obelisk.width / 2}
+                y2={obelisk.y}
+                stroke={tower.color}
+                strokeWidth="2"
+                strokeOpacity="0.3"
+                strokeDasharray="5,5"
+              />
+            );
+          })}
+        </svg>
       </div>
-      <div style={{ display: 'grid', gap: '0.25rem' }}>
-        <div>Buildings: <span style={{ color: '#FFEF00' }}>{stats.totalBuildings}</span></div>
-        <div>Total LOC: <span style={{ color: '#00F0FF' }}>{stats.totalLines.toLocaleString()}</span></div>
-        <div>Active Bugs: <span style={{ color: stats.totalBugs > 0 ? '#FF0800' : '#39FF14' }}>{stats.totalBugs}</span></div>
-        <div>Avg Coverage: <span style={{ color: stats.avgCoverage > 70 ? '#39FF14' : '#FFEF00' }}>{stats.avgCoverage}%</span></div>
-        <div>Hotspots: <span style={{ color: stats.hotspots > 0 ? '#FF0800' : '#39FF14' }}>{stats.hotspots}</span></div>
+
+      {/* Stats HUD */}
+      <div style={{
+        position: 'absolute',
+        top: '1rem',
+        left: '1rem',
+        background: 'rgba(0,0,0,0.9)',
+        border: '2px solid #39FF14',
+        padding: '1rem',
+        fontFamily: 'JetBrains Mono, monospace',
+        fontSize: '0.75rem',
+        color: '#EDEDED',
+        zIndex: 100,
+      }}>
+        <div style={{ color: '#39FF14', fontWeight: 'bold', marginBottom: '0.75rem', fontSize: '1rem' }}>
+          CODE CITY
+        </div>
+        <div style={{ display: 'grid', gap: '0.5rem' }}>
+          <div>Buildings: <span style={{ color: '#FFEF00' }}>{stats.totalBuildings}</span></div>
+          <div>Total LOC: <span style={{ color: '#00F0FF' }}>{stats.totalLines.toLocaleString()}</span></div>
+          <div>Bugs: <span style={{ color: stats.totalBugs > 0 ? '#FF0800' : '#39FF14' }}>{stats.totalBugs}</span></div>
+          <div>Coverage: <span style={{ color: '#ADFF2F' }}>{stats.avgCoverage}%</span></div>
+        </div>
       </div>
+
+      {/* Rotation controls */}
+      <div style={{
+        position: 'absolute',
+        bottom: '2rem',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        display: 'flex',
+        gap: '1rem',
+        zIndex: 100,
+      }}>
+        <button
+          onClick={() => setRotation(r => r - 45)}
+          style={{
+            background: 'rgba(0,0,0,0.8)',
+            border: '2px solid #39FF14',
+            color: '#39FF14',
+            padding: '0.75rem 1.5rem',
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+          }}
+        >
+          ← ROTATE
+        </button>
+        <button
+          onClick={() => setRotation(0)}
+          style={{
+            background: 'rgba(0,0,0,0.8)',
+            border: '2px solid #FFEF00',
+            color: '#FFEF00',
+            padding: '0.75rem 1.5rem',
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+          }}
+        >
+          RESET
+        </button>
+        <button
+          onClick={() => setRotation(r => r + 45)}
+          style={{
+            background: 'rgba(0,0,0,0.8)',
+            border: '2px solid #39FF14',
+            color: '#39FF14',
+            padding: '0.75rem 1.5rem',
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+          }}
+        >
+          ROTATE →
+        </button>
+      </div>
+
+      {/* Selected building detail */}
+      {selectedBuilding && (
+        <BuildingDetail 
+          building={cityData.find(b => b.id === selectedBuilding)}
+          onClose={() => setSelectedBuilding(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+// Individual building component
+const Building = ({ data, isHovered, isSelected, onHover, onClick }) => {
+  const baseStyle = {
+    position: 'absolute',
+    left: data.x,
+    top: data.y - data.height,
+    width: data.width,
+    height: data.height,
+    cursor: 'pointer',
+    transition: 'all 0.3s ease',
+    transformOrigin: 'bottom center',
+    transform: isHovered ? 'scale(1.1) translateY(-10px)' : 'scale(1)',
+    zIndex: isHovered ? 100 : Math.floor(data.y),
+  };
+
+  // Building body with 3D effect
+  const bodyStyle = {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    background: `linear-gradient(135deg, ${data.color}40 0%, ${data.color}20 100%)`,
+    border: `2px solid ${isSelected ? '#FFFFFF' : data.color}`,
+    borderRadius: data.type === 'tower' ? '4px 4px 0 0' : '2px 2px 0 0',
+    boxShadow: isHovered 
+      ? `0 0 30px ${data.color}, inset 0 0 20px ${data.color}30`
+      : `0 10px 20px rgba(0,0,0,0.5)`,
+  };
+
+  // Windows pattern
+  const windowsStyle = {
+    position: 'absolute',
+    top: '10%',
+    left: '10%',
+    right: '10%',
+    bottom: '10%',
+    background: `repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 8px,
+      ${data.color}30 8px,
+      ${data.color}30 10px
+    )`,
+    opacity: 0.5,
+  };
+
+  // Bug indicator (fire effect)
+  const bugIndicator = data.bugs > 0 && (
+    <div style={{
+      position: 'absolute',
+      top: '-10px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      width: '20px',
+      height: '20px',
+      background: 'radial-gradient(circle, #FF0800 0%, transparent 70%)',
+      borderRadius: '50%',
+      animation: 'pulse 1s ease-in-out infinite',
+    }}>
+      <span style={{ fontSize: '12px' }}>🔥</span>
+    </div>
+  );
+
+  return (
+    <div
+      style={baseStyle}
+      onMouseEnter={() => onHover(data.id)}
+      onMouseLeave={() => onHover(null)}
+      onClick={() => onClick(data.id)}
+    >
+      <div style={bodyStyle}>
+        <div style={windowsStyle} />
+        {/* Coverage bar */}
+        <div style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          width: `${data.coverage}%`,
+          height: '4px',
+          background: data.coverage > 70 ? '#39FF14' : data.coverage > 40 ? '#FFEF00' : '#FF0800',
+        }} />
+      </div>
+      {bugIndicator}
+      
+      {/* Hover tooltip */}
+      {isHovered && (
+        <div style={{
+          position: 'absolute',
+          bottom: '100%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: 'rgba(0,0,0,0.95)',
+          border: `2px solid ${data.color}`,
+          padding: '0.5rem 0.75rem',
+          whiteSpace: 'nowrap',
+          fontSize: '0.625rem',
+          fontFamily: 'JetBrains Mono, monospace',
+          zIndex: 200,
+          marginBottom: '8px',
+        }}>
+          <div style={{ color: data.color, fontWeight: 'bold' }}>{data.name}</div>
+          <div style={{ color: '#EDEDED', opacity: 0.8 }}>{data.lines} LOC</div>
+        </div>
+      )}
     </div>
   );
 };
 
 // Building detail panel
-const BuildingDetailPanel = ({ building, onClose }) => {
+const BuildingDetail = ({ building, onClose }) => {
   if (!building) return null;
 
   return (
@@ -462,24 +353,23 @@ const BuildingDetailPanel = ({ building, onClose }) => {
       padding: '1.5rem',
       fontFamily: 'JetBrains Mono, monospace',
       color: '#EDEDED',
-      zIndex: 100,
-      minWidth: '280px',
-      maxWidth: '320px'
+      zIndex: 200,
+      minWidth: '250px',
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-        <div style={{ color: building.color, fontWeight: 'bold', fontSize: '1.25rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
+        <span style={{ color: building.color, fontSize: '1.25rem', fontWeight: 'bold' }}>
           {building.name}
-        </div>
+        </span>
         <button
           onClick={onClose}
           style={{
             background: 'transparent',
             border: '2px solid #FF0800',
             color: '#FF0800',
-            width: '30px',
-            height: '30px',
+            width: '28px',
+            height: '28px',
             cursor: 'pointer',
-            fontSize: '1rem'
+            fontSize: '1rem',
           }}
         >
           ×
@@ -487,36 +377,12 @@ const BuildingDetailPanel = ({ building, onClose }) => {
       </div>
       
       <div style={{ display: 'grid', gap: '0.75rem', fontSize: '0.875rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ opacity: 0.7 }}>Type:</span>
-          <span style={{ color: '#FFEF00' }}>{building.type.toUpperCase()}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ opacity: 0.7 }}>District:</span>
-          <span style={{ color: building.color }}>{building.district}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ opacity: 0.7 }}>Lines of Code:</span>
-          <span style={{ color: '#00F0FF' }}>{building.lines.toLocaleString()}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ opacity: 0.7 }}>Coverage:</span>
-          <span style={{ color: building.coverage > 70 ? '#39FF14' : '#FFEF00' }}>{building.coverage}%</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ opacity: 0.7 }}>Complexity:</span>
-          <span style={{ color: building.complexity > 0.7 ? '#FF0800' : '#39FF14' }}>
-            {(building.complexity * 100).toFixed(0)}%
-          </span>
-        </div>
+        <div>Type: <span style={{ color: '#FFEF00' }}>{building.type.toUpperCase()}</span></div>
+        <div>District: <span style={{ color: building.color }}>{building.district}</span></div>
+        <div>Lines: <span style={{ color: '#00F0FF' }}>{building.lines.toLocaleString()}</span></div>
+        <div>Coverage: <span style={{ color: building.coverage > 70 ? '#39FF14' : '#FFEF00' }}>{building.coverage}%</span></div>
         {building.bugs > 0 && (
-          <div style={{ 
-            background: 'rgba(255,8,0,0.2)', 
-            border: '1px solid #FF0800',
-            padding: '0.5rem',
-            color: '#FF0800',
-            textAlign: 'center'
-          }}>
+          <div style={{ color: '#FF0800', marginTop: '0.5rem' }}>
             ⚠️ {building.bugs} ACTIVE BUG{building.bugs > 1 ? 'S' : ''}
           </div>
         )}
@@ -530,8 +396,7 @@ const BuildingDetailPanel = ({ building, onClose }) => {
           color: '#000',
           padding: '0.5rem',
           cursor: 'pointer',
-          fontFamily: 'inherit',
-          fontWeight: 'bold'
+          fontWeight: 'bold',
         }}>
           INSPECT
         </button>
@@ -542,7 +407,6 @@ const BuildingDetailPanel = ({ building, onClose }) => {
           color: building.color,
           padding: '0.5rem',
           cursor: 'pointer',
-          fontFamily: 'inherit'
         }}>
           EDIT
         </button>
@@ -551,63 +415,17 @@ const BuildingDetailPanel = ({ building, onClose }) => {
   );
 };
 
-// Main CodeCity Component
-const CodeCity = () => {
-  const setBuildings = useCityStore((state) => state.setBuildings);
-  const selectBuilding = useCityStore((state) => state.selectBuilding);
-  const [selectedBuildingData, setSelectedBuildingData] = useState(null);
+// Add CSS animation
+const styleSheet = document.createElement('style');
+styleSheet.textContent = `
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: translateX(-50%) scale(1); }
+    50% { opacity: 0.7; transform: translateX(-50%) scale(1.2); }
+  }
+`;
+if (!document.getElementById('city-animations')) {
+  styleSheet.id = 'city-animations';
+  document.head.appendChild(styleSheet);
+}
 
-  // Initialize city data
-  useEffect(() => {
-    const cityData = generateCityData();
-    setBuildings(cityData);
-  }, [setBuildings]);
-
-  const handleBuildingSelect = (building) => {
-    setSelectedBuildingData(building);
-  };
-
-  const handleCloseDetail = () => {
-    setSelectedBuildingData(null);
-    selectBuilding(null);
-  };
-
-  return (
-    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <Canvas
-        shadows
-        camera={{ position: [30, 25, 30], fov: 60 }}
-        style={{ background: '#050505' }}
-      >
-        <Suspense fallback={null}>
-          <CityScene onBuildingSelect={handleBuildingSelect} />
-        </Suspense>
-      </Canvas>
-      
-      <CityStatsHUD />
-      <BuildingDetailPanel 
-        building={selectedBuildingData} 
-        onClose={handleCloseDetail}
-      />
-      
-      {/* Navigation hint */}
-      <div style={{
-        position: 'absolute',
-        bottom: '1rem',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        background: 'rgba(0,0,0,0.7)',
-        padding: '0.5rem 1rem',
-        fontFamily: 'JetBrains Mono, monospace',
-        fontSize: '0.625rem',
-        color: '#EDEDED',
-        opacity: 0.7
-      }}>
-        Drag to rotate • Scroll to zoom • Click buildings for details
-      </div>
-    </div>
-  );
-};
-
-export default CodeCity;
-export { useCityStore, generateCityData };
+export default CodeCity2D;
