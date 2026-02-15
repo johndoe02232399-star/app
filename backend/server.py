@@ -9,6 +9,7 @@ import asyncio
 import json
 import re
 import tempfile
+import hashlib
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
