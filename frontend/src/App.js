@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Scale, Brain, Code, GitBranch, FolderSearch, Activity, AlertTriangle, CheckCircle, XCircle, Play, Pause, RefreshCw, Eye, X, FileJson, Clock, Zap } from "lucide-react";
+import { Scale, Brain, Code, GitBranch, FolderSearch, Activity, AlertTriangle, CheckCircle, XCircle, Play, Pause, RefreshCw, Eye, X, FileJson, Clock, Zap, Mic, MicOff, Trophy, Star, Target, Flame, Volume2, VolumeX, ChevronRight } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -20,22 +20,62 @@ const apiService = {
   startCodeScan: (directoryPath, extensions = [".py", ".js", ".sh"]) =>
     axios.post(`${API}/syntax/scan`, { directory_path: directoryPath, extensions }),
   pollFileWatcher: () => axios.post(`${API}/filewatcher/poll`),
+  processVoiceCommand: (commandText) => axios.post(`${API}/voice/command`, { command_text: commandText }),
+  getGamificationStats: () => axios.get(`${API}/gamification/stats`),
+};
+
+// ==================== Voice Recognition Hook ====================
+const useVoiceRecognition = () => {
+  const [isListening, setIsListening] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [isSupported, setIsSupported] = useState(false);
+  const recognitionRef = useRef(null);
+
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      setIsSupported(true);
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = true;
+      recognitionRef.current.lang = 'en-US';
+
+      recognitionRef.current.onresult = (event) => {
+        const current = event.resultIndex;
+        const transcript = event.results[current][0].transcript;
+        setTranscript(transcript);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
+        setIsListening(false);
+      };
+    }
+  }, []);
+
+  const startListening = () => {
+    if (recognitionRef.current && !isListening) {
+      setTranscript("");
+      recognitionRef.current.start();
+      setIsListening(true);
+    }
+  };
+
+  const stopListening = () => {
+    if (recognitionRef.current && isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    }
+  };
+
+  return { isListening, transcript, isSupported, startListening, stopListening };
 };
 
 // ==================== Components ====================
-
-// Cyber Card Component
-const CyberCard = ({ children, variant = "default", className = "", onClick }) => {
-  return (
-    <div 
-      className={`cyber-card ${variant} ${className}`}
-      onClick={onClick}
-      data-testid={`cyber-card-${variant}`}
-    >
-      {children}
-    </div>
-  );
-};
 
 // Status Badge Component
 const StatusBadge = ({ status }) => {
@@ -69,8 +109,151 @@ const StatItem = ({ value, label, variant = "default" }) => (
   </div>
 );
 
-// EquiLex Card - Legal Case Discovery
-const EquilexCard = ({ data, onViewDetails }) => {
+// XP Bar Component
+const XPBar = ({ level, currentXP, nextLevelXP, rank }) => {
+  const progress = (currentXP / nextLevelXP) * 100;
+  
+  return (
+    <div className="xp-bar-container" data-testid="xp-bar">
+      <div className="xp-header">
+        <span className="xp-level">LVL {level}</span>
+        <span className="xp-rank">{rank}</span>
+      </div>
+      <div className="xp-bar">
+        <div className="xp-fill" style={{ width: `${progress}%` }} />
+      </div>
+      <p className="xp-text">{currentXP.toLocaleString()} / {nextLevelXP.toLocaleString()} XP</p>
+    </div>
+  );
+};
+
+// Achievement Badge Component
+const AchievementBadge = ({ achievement }) => (
+  <div 
+    className={`achievement-badge ${achievement.unlocked ? 'unlocked' : 'locked'}`}
+    title={`${achievement.name}: ${achievement.description}`}
+  >
+    {achievement.unlocked ? <Trophy size={18} /> : <Star size={18} />}
+  </div>
+);
+
+// Daily Mission Component
+const DailyMission = ({ mission }) => {
+  const progress = (mission.progress / mission.target) * 100;
+  
+  return (
+    <div className={`mission-item ${mission.completed ? 'completed' : ''}`}>
+      <div className="mission-header">
+        <span className="mission-name">{mission.name}</span>
+        <span className="mission-xp">+{mission.xp_reward} XP</span>
+      </div>
+      <div className="mission-progress-bar">
+        <div className="mission-progress-fill" style={{ width: `${Math.min(progress, 100)}%` }} />
+      </div>
+      <p className="mission-progress-text">{mission.progress} / {mission.target}</p>
+    </div>
+  );
+};
+
+// Voice Command Bar Component
+const VoiceCommandBar = ({ onCommand, onNavigate }) => {
+  const { isListening, transcript, isSupported, startListening, stopListening } = useVoiceRecognition();
+  const [textInput, setTextInput] = useState("");
+  const [response, setResponse] = useState("");
+  const [processing, setProcessing] = useState(false);
+
+  const processCommand = async (command) => {
+    if (!command.trim()) return;
+    
+    setProcessing(true);
+    try {
+      const result = await apiService.processVoiceCommand(command);
+      setResponse(result.data.response_message);
+      
+      // Handle navigation
+      if (result.data.intent === "navigate" && result.data.action === "go_to") {
+        onNavigate(result.data.target);
+      }
+      
+      // Handle actions
+      if (result.data.intent === "action") {
+        onCommand(result.data.action, result.data.target);
+      }
+      
+      // Text-to-speech response
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(result.data.response_message);
+        utterance.rate = 1.1;
+        utterance.pitch = 0.9;
+        speechSynthesis.speak(utterance);
+      }
+    } catch (error) {
+      setResponse("Command failed. Try again.");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isListening && transcript) {
+      processCommand(transcript);
+    }
+  }, [isListening, transcript]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (textInput.trim()) {
+      processCommand(textInput);
+      setTextInput("");
+    }
+  };
+
+  return (
+    <div className="voice-command-bar" data-testid="voice-command-bar">
+      <form onSubmit={handleSubmit} className="voice-input-wrapper">
+        <button
+          type="button"
+          className={`voice-btn ${isListening ? 'listening' : ''}`}
+          onClick={isListening ? stopListening : startListening}
+          disabled={!isSupported}
+          data-testid="voice-btn"
+        >
+          {isListening ? <Volume2 size={24} /> : <Mic size={24} />}
+        </button>
+        <input
+          type="text"
+          className="voice-text-input"
+          placeholder={isListening ? "Listening..." : "Type or speak a command..."}
+          value={isListening ? transcript : textInput}
+          onChange={(e) => setTextInput(e.target.value)}
+          disabled={isListening || processing}
+          data-testid="voice-text-input"
+        />
+      </form>
+      {response && (
+        <div className="voice-response" data-testid="voice-response">
+          {response}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Cyber Card Component
+const CyberCard = ({ children, variant = "default", className = "", onClick }) => {
+  return (
+    <div 
+      className={`cyber-card ${variant} ${className}`}
+      onClick={onClick}
+      data-testid={`cyber-card-${variant}`}
+    >
+      {children}
+    </div>
+  );
+};
+
+// EquiLex Card
+const EquilexCard = ({ data, onViewDetails, onNavigate }) => {
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -93,7 +276,7 @@ const EquilexCard = ({ data, onViewDetails }) => {
       <div className="card-header">
         <div className="card-title-section">
           <div className="card-icon equilex">
-            <Scale size={20} />
+            <Scale size={28} />
           </div>
           <div>
             <h3 className="card-title">EquiLex</h3>
@@ -101,7 +284,7 @@ const EquilexCard = ({ data, onViewDetails }) => {
           </div>
         </div>
         <div className="card-status online">
-          <Activity size={12} />
+          <Zap size={12} />
           ACTIVE
         </div>
       </div>
@@ -114,15 +297,13 @@ const EquilexCard = ({ data, onViewDetails }) => {
           <StatItem value={data?.in_progress || 0} label="In Progress" />
         </div>
         
-        <div className="section-header" style={{ marginTop: "1rem" }}>
+        <div className="section-header">
           <h4 className="section-title">Recent Cases</h4>
         </div>
         
         <div className="item-list">
           {loading ? (
-            <div className="empty-state">
-              <div className="loading-spinner" />
-            </div>
+            <div className="empty-state"><div className="loading-spinner" /></div>
           ) : cases.slice(0, 3).map((caseItem) => (
             <div 
               key={caseItem.id} 
@@ -143,10 +324,10 @@ const EquilexCard = ({ data, onViewDetails }) => {
       <div className="card-footer">
         <button 
           className="card-action-btn"
-          onClick={() => onViewDetails("equilex-all")}
+          onClick={() => onNavigate("equilex")}
           data-testid="equilex-view-all-btn"
         >
-          View All Cases
+          View All <ChevronRight size={14} style={{ display: 'inline', marginLeft: '0.5rem' }} />
         </button>
         <span className="card-timestamp">Updated: Just now</span>
       </div>
@@ -154,8 +335,8 @@ const EquilexCard = ({ data, onViewDetails }) => {
   );
 };
 
-// ModMind Card - Agent Control
-const ModmindCard = ({ data, onViewDetails }) => {
+// ModMind Card
+const ModmindCard = ({ data, onViewDetails, onNavigate }) => {
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -173,23 +354,12 @@ const ModmindCard = ({ data, onViewDetails }) => {
     fetchAgents();
   }, []);
 
-  const handleCommand = async (agentId, command) => {
-    try {
-      await apiService.sendAgentCommand(agentId, command);
-      // Refresh agents
-      const response = await apiService.getModmindAgents();
-      setAgents(response.data.agents || []);
-    } catch (error) {
-      console.error("Failed to send command:", error);
-    }
-  };
-
   return (
     <CyberCard variant="modmind">
       <div className="card-header">
         <div className="card-title-section">
           <div className="card-icon modmind">
-            <Brain size={20} />
+            <Brain size={28} />
           </div>
           <div>
             <h3 className="card-title">ModMind</h3>
@@ -197,7 +367,7 @@ const ModmindCard = ({ data, onViewDetails }) => {
           </div>
         </div>
         <div className="card-status running">
-          <Zap size={12} />
+          <Activity size={12} />
           {data?.online_agents || 0} ONLINE
         </div>
       </div>
@@ -210,15 +380,13 @@ const ModmindCard = ({ data, onViewDetails }) => {
           <StatItem value={data?.tasks_failed || 0} label="Failed" variant="critical" />
         </div>
         
-        <div className="section-header" style={{ marginTop: "1rem" }}>
+        <div className="section-header">
           <h4 className="section-title">Active Agents</h4>
         </div>
         
         <div className="item-list">
           {loading ? (
-            <div className="empty-state">
-              <div className="loading-spinner" />
-            </div>
+            <div className="empty-state"><div className="loading-spinner" /></div>
           ) : agents.slice(0, 3).map((agent) => (
             <div 
               key={agent.id} 
@@ -228,7 +396,7 @@ const ModmindCard = ({ data, onViewDetails }) => {
             >
               <div className="list-item-info">
                 <p className="list-item-title">{agent.name}</p>
-                <p className="list-item-subtitle">{agent.agent_type} | {agent.current_task || "Idle"}</p>
+                <p className="list-item-subtitle">{agent.agent_type} | Lvl {agent.level || 1}</p>
               </div>
               <StatusBadge status={agent.status} />
             </div>
@@ -239,19 +407,19 @@ const ModmindCard = ({ data, onViewDetails }) => {
       <div className="card-footer">
         <button 
           className="card-action-btn"
-          onClick={() => onViewDetails("modmind-all")}
+          onClick={() => onNavigate("modmind")}
           data-testid="modmind-view-all-btn"
         >
-          Control Panel
+          Control Panel <ChevronRight size={14} style={{ display: 'inline', marginLeft: '0.5rem' }} />
         </button>
-        <span className="card-timestamp">Last heartbeat: 2s ago</span>
+        <span className="card-timestamp">Heartbeat: 2s ago</span>
       </div>
     </CyberCard>
   );
 };
 
-// Syntax Card - Code Quality
-const SyntaxCard = ({ data, onViewDetails }) => {
+// Syntax Card
+const SyntaxCard = ({ data, onViewDetails, onNavigate }) => {
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
@@ -288,7 +456,7 @@ const SyntaxCard = ({ data, onViewDetails }) => {
       <div className="card-header">
         <div className="card-title-section">
           <div className="card-icon syntax">
-            <Code size={20} />
+            <Code size={28} />
           </div>
           <div>
             <h3 className="card-title">Syntax</h3>
@@ -296,7 +464,7 @@ const SyntaxCard = ({ data, onViewDetails }) => {
           </div>
         </div>
         <div className="card-status online">
-          <CheckCircle size={12} />
+          <Target size={12} />
           MONITORING
         </div>
       </div>
@@ -309,22 +477,16 @@ const SyntaxCard = ({ data, onViewDetails }) => {
           <StatItem value={data?.unresolved_issues || 0} label="Unresolved" variant="warning" />
         </div>
         
-        <div className="section-header" style={{ marginTop: "1rem" }}>
+        <div className="section-header">
           <h4 className="section-title">Recent Issues</h4>
-          <button 
-            className="section-action" 
-            onClick={handleScan}
-            disabled={scanning}
-          >
+          <button className="section-action" onClick={handleScan} disabled={scanning}>
             {scanning ? "Scanning..." : "Run Scan"}
           </button>
         </div>
         
         <div className="item-list">
           {loading ? (
-            <div className="empty-state">
-              <div className="loading-spinner" />
-            </div>
+            <div className="empty-state"><div className="loading-spinner" /></div>
           ) : issues.slice(0, 3).map((issue) => (
             <div 
               key={issue.id} 
@@ -334,7 +496,7 @@ const SyntaxCard = ({ data, onViewDetails }) => {
             >
               <div className="list-item-info">
                 <p className="list-item-title">{issue.issue_type.replace("_", " ")}</p>
-                <p className="list-item-subtitle">{issue.file_path.split("/").pop()}:{issue.line_number}</p>
+                <p className="list-item-subtitle">{issue.file_path.split("/").pop()}:{issue.line_number} | {issue.bounty || 0} pts</p>
               </div>
               <StatusBadge status={issue.severity} />
             </div>
@@ -345,10 +507,10 @@ const SyntaxCard = ({ data, onViewDetails }) => {
       <div className="card-footer">
         <button 
           className="card-action-btn"
-          onClick={() => onViewDetails("syntax-all")}
+          onClick={() => onNavigate("syntax")}
           data-testid="syntax-view-all-btn"
         >
-          View All Issues
+          Hunt Bugs <ChevronRight size={14} style={{ display: 'inline', marginLeft: '0.5rem' }} />
         </button>
         <span className="card-timestamp">Last scan: 5m ago</span>
       </div>
@@ -357,7 +519,7 @@ const SyntaxCard = ({ data, onViewDetails }) => {
 };
 
 // Git Status Card
-const GitStatusCard = ({ data }) => {
+const GitStatusCard = () => {
   const [gitStatus, setGitStatus] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -380,7 +542,7 @@ const GitStatusCard = ({ data }) => {
       <div className="card-header">
         <div className="card-title-section">
           <div className="card-icon git">
-            <GitBranch size={20} />
+            <GitBranch size={28} />
           </div>
           <div>
             <h3 className="card-title">The Obelisk</h3>
@@ -395,9 +557,7 @@ const GitStatusCard = ({ data }) => {
       
       <div className="card-body">
         {loading ? (
-          <div className="empty-state">
-            <div className="loading-spinner" />
-          </div>
+          <div className="empty-state"><div className="loading-spinner" /></div>
         ) : (
           <>
             <div className="section-header">
@@ -406,14 +566,14 @@ const GitStatusCard = ({ data }) => {
             </div>
             
             <div className="git-tree">
-              {gitStatus?.branches?.slice(0, 5).map((branch) => (
+              {gitStatus?.branches?.slice(0, 4).map((branch) => (
                 <div 
                   key={branch.name} 
                   className={`git-branch ${branch.is_main ? "main" : ""}`}
                   data-testid={`git-branch-${branch.name}`}
                 >
                   <div className={`branch-icon ${branch.is_main ? "main" : ""}`}>
-                    <GitBranch size={14} />
+                    <GitBranch size={16} />
                   </div>
                   <div className="branch-info">
                     <p className="branch-name">{branch.name}</p>
@@ -424,7 +584,7 @@ const GitStatusCard = ({ data }) => {
               ))}
             </div>
             
-            <div className="section-header" style={{ marginTop: "1rem" }}>
+            <div className="section-header">
               <h4 className="section-title">Submodules</h4>
             </div>
             
@@ -441,7 +601,7 @@ const GitStatusCard = ({ data }) => {
 };
 
 // File Watcher Card
-const FileWatcherCard = ({ data }) => {
+const FileWatcherCard = () => {
   const [watcherStatus, setWatcherStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [polling, setPolling] = useState(false);
@@ -458,8 +618,6 @@ const FileWatcherCard = ({ data }) => {
       }
     };
     fetchStatus();
-    
-    // Poll every 5 seconds
     const interval = setInterval(fetchStatus, 5000);
     return () => clearInterval(interval);
   }, []);
@@ -482,7 +640,7 @@ const FileWatcherCard = ({ data }) => {
       <div className="card-header">
         <div className="card-title-section">
           <div className="card-icon watcher">
-            <FolderSearch size={20} />
+            <FolderSearch size={28} />
           </div>
           <div>
             <h3 className="card-title">File Watcher</h3>
@@ -497,9 +655,7 @@ const FileWatcherCard = ({ data }) => {
       
       <div className="card-body">
         {loading ? (
-          <div className="empty-state">
-            <div className="loading-spinner" />
-          </div>
+          <div className="empty-state"><div className="loading-spinner" /></div>
         ) : (
           <>
             <div className="stats-grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
@@ -507,43 +663,29 @@ const FileWatcherCard = ({ data }) => {
               <StatItem value={watcherStatus?.recent_files?.length || 0} label="Recent" variant="success" />
             </div>
             
-            <div className="section-header" style={{ marginTop: "1rem" }}>
+            <div className="section-header">
               <h4 className="section-title">Recent Files</h4>
-              <button 
-                className="section-action" 
-                onClick={handlePoll}
-                disabled={polling}
-              >
+              <button className="section-action" onClick={handlePoll} disabled={polling}>
                 {polling ? "Polling..." : "Poll Now"}
               </button>
             </div>
             
             <div className="item-list">
               {watcherStatus?.recent_files?.slice(0, 3).map((file, index) => (
-                <div 
-                  key={index} 
-                  className="list-item"
-                  data-testid={`file-item-${file.filename}`}
-                >
+                <div key={index} className="list-item" data-testid={`file-item-${file.filename}`}>
                   <div className="list-item-info">
                     <p className="list-item-title">
-                      <FileJson size={12} style={{ marginRight: "0.5rem", verticalAlign: "middle" }} />
+                      <FileJson size={14} style={{ marginRight: '0.5rem', verticalAlign: 'middle' }} />
                       {file.filename}
                     </p>
                     <p className="list-item-subtitle">{(file.size / 1024).toFixed(1)} KB</p>
                   </div>
-                  <Clock size={14} style={{ color: "var(--text-muted)" }} />
+                  <Clock size={16} style={{ color: 'var(--canary-yellow)', opacity: 0.7 }} />
                 </div>
               ))}
             </div>
           </>
         )}
-      </div>
-      
-      <div className="card-footer">
-        <span className="card-timestamp" style={{ fontSize: "0.5rem", wordBreak: "break-all" }}>
-          {watcherStatus?.watch_directory || "Not configured"}
-        </span>
       </div>
     </CyberCard>
   );
@@ -560,19 +702,19 @@ const DetailPanel = ({ isOpen, onClose, type, data }) => {
           <div>
             <div className="stats-grid" style={{ marginBottom: "1rem" }}>
               <StatItem value={data.case_number} label="Case Number" />
-              <StatItem value={data.status?.replace("_", " ")} label="Status" />
+              <StatItem value={data.xp_reward || 100} label="XP Reward" variant="warning" />
             </div>
-            <h4 className="section-title">{data.title}</h4>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", lineHeight: 1.6 }}>
+            <h4 className="section-title" style={{ marginBottom: '0.5rem' }}>{data.title}</h4>
+            <p style={{ color: "var(--text-primary)", fontSize: "0.875rem", lineHeight: 1.6, opacity: 0.8 }}>
               {data.description}
             </p>
-            <div className="section-header" style={{ marginTop: "1rem" }}>
+            <div className="section-header">
               <h4 className="section-title">Documents</h4>
             </div>
             <div className="item-list">
               {data.documents?.map((doc, i) => (
                 <div key={i} className="list-item">
-                  <span className="list-item-title">{doc}</span>
+                  <span className="list-item-title"><FileJson size={14} style={{ marginRight: '0.5rem' }} />{doc}</span>
                 </div>
               ))}
             </div>
@@ -583,21 +725,24 @@ const DetailPanel = ({ isOpen, onClose, type, data }) => {
           <div>
             <div className="stats-grid" style={{ marginBottom: "1rem" }}>
               <StatItem value={data.tasks_completed} label="Completed" variant="success" />
-              <StatItem value={data.tasks_failed} label="Failed" variant="critical" />
+              <StatItem value={data.level || 1} label="Agent Level" variant="warning" />
             </div>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-              <strong>Type:</strong> {data.agent_type}
+            <p style={{ color: "var(--text-primary)", fontSize: "0.875rem", marginBottom: '0.5rem' }}>
+              <strong style={{ color: 'var(--canary-yellow)' }}>Type:</strong> {data.agent_type}
             </p>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-              <strong>Current Task:</strong> {data.current_task || "None"}
+            <p style={{ color: "var(--text-primary)", fontSize: "0.875rem", marginBottom: '0.5rem' }}>
+              <strong style={{ color: 'var(--canary-yellow)' }}>Power:</strong> {data.power || 50}%
             </p>
-            <div className="section-header" style={{ marginTop: "1rem" }}>
-              <h4 className="section-title">Recent Logs</h4>
+            <p style={{ color: "var(--text-primary)", fontSize: "0.875rem" }}>
+              <strong style={{ color: 'var(--canary-yellow)' }}>Current Task:</strong> {data.current_task || "Idle"}
+            </p>
+            <div className="section-header">
+              <h4 className="section-title">Logs</h4>
             </div>
             <div className="item-list">
               {data.logs?.map((log, i) => (
                 <div key={i} className="list-item" style={{ padding: "0.5rem" }}>
-                  <span className="list-item-subtitle" style={{ fontFamily: "var(--font-mono)" }}>{log}</span>
+                  <span className="list-item-subtitle" style={{ fontFamily: "var(--font-mono)", fontSize: '0.75rem' }}>{log}</span>
                 </div>
               ))}
             </div>
@@ -607,33 +752,34 @@ const DetailPanel = ({ isOpen, onClose, type, data }) => {
         return (
           <div>
             <StatusBadge status={data.severity} />
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", marginTop: "1rem" }}>
-              <strong>File:</strong> {data.file_path}
+            <div className="stats-grid" style={{ margin: "1rem 0" }}>
+              <StatItem value={data.bounty || 0} label="Bounty Points" variant="warning" />
+              <StatItem value={data.line_number} label="Line Number" />
+            </div>
+            <p style={{ color: "var(--text-primary)", fontSize: "0.875rem", marginBottom: '0.5rem' }}>
+              <strong style={{ color: 'var(--canary-yellow)' }}>File:</strong> {data.file_path}
             </p>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>
-              <strong>Line:</strong> {data.line_number}
-            </p>
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", lineHeight: 1.6 }}>
+            <p style={{ color: "var(--text-primary)", fontSize: "0.875rem", lineHeight: 1.6 }}>
               {data.description}
             </p>
-            <div className="section-header" style={{ marginTop: "1rem" }}>
+            <div className="section-header">
               <h4 className="section-title">Code</h4>
             </div>
             <div style={{ 
-              background: "var(--bg-tertiary)", 
+              background: "rgba(0,0,0,0.5)", 
               padding: "1rem", 
-              borderRadius: "4px",
+              border: "2px solid var(--candy-apple-red)",
               fontFamily: "var(--font-mono)",
               fontSize: "0.75rem",
-              color: "var(--accent-destructive)",
+              color: "var(--candy-apple-red)",
               overflow: "auto"
             }}>
               {data.code_snippet}
             </div>
-            <div className="section-header" style={{ marginTop: "1rem" }}>
-              <h4 className="section-title">Suggestion</h4>
+            <div className="section-header">
+              <h4 className="section-title">Fix Suggestion</h4>
             </div>
-            <p style={{ color: "var(--accent-secondary)", fontSize: "0.875rem" }}>
+            <p style={{ color: "var(--lime-acid)", fontSize: "0.875rem" }}>
               {data.suggestion}
             </p>
           </div>
@@ -654,7 +800,7 @@ const DetailPanel = ({ isOpen, onClose, type, data }) => {
             {type === "syntax" && "Issue Details"}
           </h3>
           <button className="detail-panel-close" onClick={onClose} data-testid="detail-panel-close">
-            <X size={16} />
+            <X size={20} />
           </button>
         </div>
         <div className="detail-panel-body">
@@ -672,6 +818,7 @@ const MobileNav = ({ activeTab, setActiveTab }) => {
     { id: "equilex", icon: Scale, label: "EquiLex" },
     { id: "modmind", icon: Brain, label: "ModMind" },
     { id: "syntax", icon: Code, label: "Syntax" },
+    { id: "voice", icon: Mic, label: "Voice" },
   ];
 
   return (
@@ -683,7 +830,7 @@ const MobileNav = ({ activeTab, setActiveTab }) => {
           onClick={() => setActiveTab(item.id)}
           data-testid={`nav-${item.id}`}
         >
-          <item.icon className="nav-icon" size={20} />
+          <item.icon className="nav-icon" size={22} />
           <span className="nav-label">{item.label}</span>
         </button>
       ))}
@@ -697,6 +844,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [detailPanel, setDetailPanel] = useState({ isOpen: false, type: null, data: null });
+  const [showVoiceBar, setShowVoiceBar] = useState(true);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -711,17 +859,11 @@ const Dashboard = () => {
 
   useEffect(() => {
     fetchStats();
-    // Refresh stats every 10 seconds
     const interval = setInterval(fetchStats, 10000);
     return () => clearInterval(interval);
   }, [fetchStats]);
 
   const handleViewDetails = (type, data = null) => {
-    if (type.endsWith("-all")) {
-      // Navigate to full view (for now just log)
-      console.log(`Navigate to ${type}`);
-      return;
-    }
     setDetailPanel({ isOpen: true, type, data });
   };
 
@@ -729,24 +871,55 @@ const Dashboard = () => {
     setDetailPanel({ isOpen: false, type: null, data: null });
   };
 
+  const handleNavigate = (target) => {
+    console.log("Navigating to:", target);
+    setActiveTab(target === "home" ? "dashboard" : target);
+    // Could trigger scroll or view change here
+  };
+
+  const handleVoiceCommand = (action, target) => {
+    console.log("Voice command:", action, target);
+    if (action === "refresh") {
+      fetchStats();
+    }
+    // Handle other commands
+  };
+
+  const gamification = stats?.gamification;
+
   return (
     <div className="dashboard-wrapper" data-testid="dashboard">
-      <div className="scanlines" />
-      
       <div className="dashboard-content">
         <header className="dashboard-header">
           <div>
-            <h1 className="header-title glitch">Code City 2.0</h1>
-            <p className="header-subtitle">Integration Hub | The Obelisk Protocol</p>
+            <h1 className="header-title">Code City 2.0</h1>
+            <p className="header-subtitle">Integration Hub // The Obelisk Protocol</p>
           </div>
           <div className="header-status">
             <span className="status-dot online" />
-            <span>System Operational</span>
-            <span style={{ marginLeft: "0.5rem", color: "var(--accent-primary)" }}>
+            <span>System Online</span>
+            <span style={{ marginLeft: "0.5rem", color: "var(--canary-yellow)" }}>
               {new Date().toLocaleTimeString()}
             </span>
           </div>
         </header>
+
+        {gamification && (
+          <>
+            <XPBar 
+              level={gamification.user_level}
+              currentXP={gamification.total_xp}
+              nextLevelXP={gamification.xp_to_next_level}
+              rank={gamification.rank}
+            />
+            
+            <div className="achievements-bar">
+              {gamification.achievements?.map((achievement) => (
+                <AchievementBadge key={achievement.id} achievement={achievement} />
+              ))}
+            </div>
+          </>
+        )}
 
         {loading ? (
           <div className="empty-state" style={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -754,12 +927,43 @@ const Dashboard = () => {
           </div>
         ) : (
           <div className="card-grid">
-            <EquilexCard data={stats?.equilex} onViewDetails={handleViewDetails} />
-            <ModmindCard data={stats?.modmind} onViewDetails={handleViewDetails} />
-            <SyntaxCard data={stats?.syntax} onViewDetails={handleViewDetails} />
-            <GitStatusCard data={stats?.git_status} />
-            <FileWatcherCard data={stats?.file_watcher} />
+            <EquilexCard data={stats?.equilex} onViewDetails={handleViewDetails} onNavigate={handleNavigate} />
+            <ModmindCard data={stats?.modmind} onViewDetails={handleViewDetails} onNavigate={handleNavigate} />
+            <SyntaxCard data={stats?.syntax} onViewDetails={handleViewDetails} onNavigate={handleNavigate} />
+            <GitStatusCard />
+            <FileWatcherCard />
+            
+            {/* Daily Missions Card */}
+            {gamification?.daily_missions && (
+              <CyberCard variant="default" className="full-width">
+                <div className="card-header">
+                  <div className="card-title-section">
+                    <div className="card-icon" style={{ color: 'var(--canary-yellow)' }}>
+                      <Flame size={28} />
+                    </div>
+                    <div>
+                      <h3 className="card-title">Daily Missions</h3>
+                      <p className="card-subtitle">{gamification.streak_days} Day Streak</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="card-body">
+                  <div className="daily-missions">
+                    {gamification.daily_missions.map((mission) => (
+                      <DailyMission key={mission.id} mission={mission} />
+                    ))}
+                  </div>
+                </div>
+              </CyberCard>
+            )}
           </div>
+        )}
+
+        {showVoiceBar && (
+          <VoiceCommandBar 
+            onCommand={handleVoiceCommand}
+            onNavigate={handleNavigate}
+          />
         )}
       </div>
 
