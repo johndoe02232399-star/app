@@ -274,6 +274,80 @@ class CodeCityAPITester:
         else:
             self.log_test("File Watcher Status", False, result)
 
+    def test_gemini_endpoints(self):
+        """Test Gemini AI integration endpoints"""
+        # Test Gemini chat endpoint with different contexts
+        contexts = ["general", "equilex", "modmind", "syntax"]
+        
+        for context in contexts:
+            chat_data = {
+                "message": f"Test message for {context} context",
+                "context": context,
+                "include_history": False
+            }
+            success, result = self.test_api_endpoint("/gemini/chat", "POST", chat_data)
+            if success:
+                if isinstance(result, dict) and "response" in result and "session_id" in result:
+                    self.log_test(f"Gemini Chat ({context})", True, f"Response received, session: {result['session_id'][:8]}...")
+                else:
+                    self.log_test(f"Gemini Chat ({context})", False, "Invalid response structure")
+            else:
+                self.log_test(f"Gemini Chat ({context})", False, result)
+        
+        # Test Gemini analyze endpoint with different analysis types
+        analysis_types = ["code_review", "legal_summary", "threat_analysis"]
+        
+        for analysis_type in analysis_types:
+            analyze_data = {
+                "content": f"Sample content for {analysis_type} analysis",
+                "analysis_type": analysis_type,
+                "options": {}
+            }
+            success, result = self.test_api_endpoint("/gemini/analyze", "POST", analyze_data)
+            if success:
+                if isinstance(result, dict) and "analysis" in result and "analysis_type" in result:
+                    self.log_test(f"Gemini Analyze ({analysis_type})", True, f"Analysis completed")
+                else:
+                    self.log_test(f"Gemini Analyze ({analysis_type})", False, "Invalid response structure")
+            else:
+                self.log_test(f"Gemini Analyze ({analysis_type})", False, result)
+        
+        # Test Gemini quick-ask endpoint
+        success, result = self.test_api_endpoint("/gemini/quick-ask?question=What is Code City?", "POST")
+        if success:
+            if isinstance(result, dict) and "question" in result and "answer" in result:
+                self.log_test("Gemini Quick Ask", True, "Quick ask working")
+            else:
+                self.log_test("Gemini Quick Ask", False, "Invalid response structure")
+        else:
+            self.log_test("Gemini Quick Ask", False, result)
+        
+        # Test session management (create a session first)
+        chat_data = {
+            "message": "Create session test",
+            "context": "general",
+            "include_history": True
+        }
+        success, result = self.test_api_endpoint("/gemini/chat", "POST", chat_data)
+        if success and isinstance(result, dict) and "session_id" in result:
+            session_id = result["session_id"]
+            
+            # Test get session
+            success2, result2 = self.test_api_endpoint(f"/gemini/sessions/{session_id}")
+            if success2:
+                self.log_test("Gemini Get Session", True, f"Session retrieved")
+            else:
+                self.log_test("Gemini Get Session", False, result2)
+            
+            # Test clear session
+            success3, result3 = self.test_api_endpoint(f"/gemini/sessions/{session_id}", "DELETE")
+            if success3:
+                self.log_test("Gemini Clear Session", True, "Session cleared")
+            else:
+                self.log_test("Gemini Clear Session", False, result3)
+        else:
+            self.log_test("Gemini Session Management", False, "Could not create session for testing")
+
     def run_all_tests(self):
         """Run all backend API tests"""
         print("🚀 Starting Code City 2.0 Backend API Tests")
