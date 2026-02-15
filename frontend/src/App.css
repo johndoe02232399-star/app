@@ -1162,3 +1162,321 @@ body {
   opacity: 0.6;
   margin-top: 0.25rem;
 }
+
+
+/* ==================== GEMINI AI CHAT ==================== */
+
+.gemini-fab {
+  position: fixed;
+  bottom: 7rem;
+  right: 1rem;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--toxic-green), var(--lime-acid));
+  border: 3px solid var(--canary-yellow);
+  color: var(--bg-void);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  box-shadow: 0 0 30px rgba(57, 255, 20, 0.5);
+  animation: pulse-glow 2s infinite;
+  transition: transform 0.2s ease;
+}
+
+.gemini-fab:hover {
+  transform: scale(1.15) rotate(15deg);
+}
+
+@media (min-width: 768px) {
+  .gemini-fab {
+    bottom: 2rem;
+    right: 2rem;
+  }
+}
+
+.gemini-chat-container {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 70vh;
+  max-height: 600px;
+  background: rgba(5, 5, 5, 0.98);
+  border-top: 4px solid var(--toxic-green);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  animation: slide-up 0.3s ease;
+}
+
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (min-width: 768px) {
+  .gemini-chat-container {
+    bottom: 1rem;
+    right: 1rem;
+    left: auto;
+    width: 420px;
+    height: 550px;
+    max-height: none;
+    border: 3px solid var(--toxic-green);
+    border-radius: 8px;
+  }
+}
+
+.gemini-chat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(90deg, rgba(57, 255, 20, 0.1), rgba(255, 239, 0, 0.1));
+  border-bottom: 2px solid var(--toxic-green);
+}
+
+.gemini-header-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gemini-icon {
+  color: var(--toxic-green);
+  animation: neon-flicker 3s infinite;
+}
+
+.gemini-title {
+  font-family: var(--font-graffiti);
+  font-size: 1.25rem;
+  color: var(--toxic-green);
+  text-shadow: 0 0 10px var(--toxic-green);
+}
+
+.gemini-close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--candy-apple-red);
+  background: transparent;
+  color: var(--candy-apple-red);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.gemini-close-btn:hover {
+  background: var(--candy-apple-red);
+  color: white;
+}
+
+.gemini-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.gemini-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+  color: var(--text-primary);
+  opacity: 0.8;
+}
+
+.gemini-welcome svg {
+  color: var(--toxic-green);
+  margin-bottom: 1rem;
+  animation: float-wobble 3s infinite;
+}
+
+.gemini-welcome p {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  margin-bottom: 1.5rem;
+}
+
+.gemini-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.gemini-suggestions button {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: rgba(57, 255, 20, 0.1);
+  border: 2px solid var(--toxic-green);
+  color: var(--toxic-green);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.gemini-suggestions button:hover {
+  background: var(--toxic-green);
+  color: var(--bg-void);
+}
+
+.gemini-message {
+  max-width: 85%;
+  padding: 0.875rem 1rem;
+  border-radius: 4px;
+  position: relative;
+}
+
+.gemini-message.user {
+  align-self: flex-end;
+  background: rgba(57, 255, 20, 0.15);
+  border: 2px solid var(--toxic-green);
+  color: var(--text-primary);
+}
+
+.gemini-message.assistant {
+  align-self: flex-start;
+  background: rgba(255, 239, 0, 0.1);
+  border: 2px solid var(--canary-yellow);
+  color: var(--text-primary);
+}
+
+.gemini-message.error {
+  align-self: flex-start;
+  background: rgba(255, 8, 0, 0.15);
+  border: 2px solid var(--candy-apple-red);
+  color: var(--candy-apple-red);
+}
+
+.message-content {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.message-time {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  color: var(--text-primary);
+  opacity: 0.5;
+  margin-top: 0.5rem;
+}
+
+.gemini-message.loading {
+  background: rgba(255, 239, 0, 0.05);
+  border: 2px dashed var(--canary-yellow);
+}
+
+.loading-dots {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+
+.loading-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--toxic-green);
+  animation: bounce 1.4s infinite ease-in-out both;
+}
+
+.loading-dots span:nth-child(1) { animation-delay: -0.32s; }
+.loading-dots span:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes bounce {
+  0%, 80%, 100% { transform: scale(0); }
+  40% { transform: scale(1); }
+}
+
+.gemini-input-form {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.5);
+  border-top: 2px solid var(--toxic-green);
+}
+
+.gemini-voice-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--toxic-green);
+  background: transparent;
+  color: var(--toxic-green);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.gemini-voice-btn:hover {
+  background: var(--toxic-green);
+  color: var(--bg-void);
+}
+
+.gemini-voice-btn.listening {
+  background: var(--toxic-green);
+  color: var(--bg-void);
+  animation: pulse-glow 0.5s infinite;
+}
+
+.gemini-input {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.5);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  padding: 0.75rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.gemini-input:focus {
+  border-color: var(--toxic-green);
+}
+
+.gemini-input::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.gemini-send-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--lime-acid);
+  background: var(--lime-acid);
+  color: var(--bg-void);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gemini-send-btn:hover:not(:disabled) {
+  transform: scale(1.1);
+  box-shadow: 0 0 20px var(--lime-acid);
+}
+
+.gemini-send-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
