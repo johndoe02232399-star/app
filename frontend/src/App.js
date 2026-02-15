@@ -1060,7 +1060,7 @@ const DetailPanel = ({ isOpen, onClose, type, data }) => {
 const MobileNav = ({ activeTab, setActiveTab }) => {
   const navItems = [
     { id: "dashboard", icon: Activity, label: "Home" },
-    { id: "equilex", icon: Scale, label: "EquiLex" },
+    { id: "city", icon: Building2, label: "City" },
     { id: "modmind", icon: Brain, label: "ModMind" },
     { id: "syntax", icon: Code, label: "Syntax" },
     { id: "gemini", icon: Zap, label: "AI" },
