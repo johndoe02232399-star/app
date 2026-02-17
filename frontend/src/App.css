@@ -436,12 +436,13 @@ body {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  animation: pulse-glow 1s ease-in-out infinite;
+  /* Subtle breathing glow, not aggressive pulsing */
+  animation: breath-glow 4s ease-in-out infinite;
 }
 
 .status-dot.online {
   background: var(--toxic-green);
-  box-shadow: 0 0 15px var(--toxic-green);
+  box-shadow: 0 0 8px var(--toxic-green);
 }
 
 /* ==================== SLOT MACHINE COUNTER ==================== */
