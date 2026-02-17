@@ -392,11 +392,12 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   margin: 0;
-  animation: neon-flicker 2s ease-in-out infinite;
+  /* Subtle text flicker - occasional, not constant */
+  animation: text-flicker 15s ease-in-out infinite;
+  animation-delay: 2s; /* Don't start immediately */
   text-shadow: 
     0 0 5px var(--toxic-green),
     0 0 10px var(--toxic-green),
-    0 0 20px var(--lime-acid),
     3px 3px 0 var(--candy-apple-red),
     -1px -1px 0 var(--canary-yellow);
   transform: skewX(-5deg);
