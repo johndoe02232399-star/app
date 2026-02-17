@@ -748,7 +748,13 @@ body {
   justify-content: center;
   font-size: 1.5rem;
   position: relative;
-  animation: float-wobble 3s ease-in-out infinite;
+  /* NO floating animation - icons stay put */
+  /* Only glitch on hover */
+  transition: filter 0.2s ease;
+}
+
+.card-icon:hover {
+  animation: static-glitch-3 8s 1s infinite;
 }
 
 .card-icon.equilex { color: var(--lime-acid); }
