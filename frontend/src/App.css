@@ -596,12 +596,44 @@ body {
   animation: slide-up-bounce 0.5s ease backwards;
 }
 
-.cyber-card:nth-child(1) { animation-delay: 0.1s; }
-.cyber-card:nth-child(2) { animation-delay: 0.2s; }
-.cyber-card:nth-child(3) { animation-delay: 0.3s; }
-.cyber-card:nth-child(4) { animation-delay: 0.4s; }
-.cyber-card:nth-child(5) { animation-delay: 0.5s; }
-.cyber-card:nth-child(6) { animation-delay: 0.6s; }
+/* Each card gets RANDOMIZED timing - NOT synchronized */
+/* Using prime numbers and odd multiples to prevent sync */
+.cyber-card:nth-child(1) { 
+  animation: entrance-fade 0.4s ease forwards;
+  animation-delay: 0.05s;
+  --glitch-delay: 7.3s;
+  --glitch-duration: 11.7s;
+}
+.cyber-card:nth-child(2) { 
+  animation: entrance-fade 0.4s ease forwards;
+  animation-delay: 0.15s;
+  --glitch-delay: 3.1s;
+  --glitch-duration: 8.9s;
+}
+.cyber-card:nth-child(3) { 
+  animation: entrance-fade 0.4s ease forwards;
+  animation-delay: 0.25s;
+  --glitch-delay: 5.7s;
+  --glitch-duration: 13.3s;
+}
+.cyber-card:nth-child(4) { 
+  animation: entrance-fade 0.4s ease forwards;
+  animation-delay: 0.35s;
+  --glitch-delay: 9.1s;
+  --glitch-duration: 7.7s;
+}
+.cyber-card:nth-child(5) { 
+  animation: entrance-fade 0.4s ease forwards;
+  animation-delay: 0.45s;
+  --glitch-delay: 2.3s;
+  --glitch-duration: 15.1s;
+}
+.cyber-card:nth-child(6) { 
+  animation: entrance-fade 0.4s ease forwards;
+  animation-delay: 0.55s;
+  --glitch-delay: 11.9s;
+  --glitch-duration: 9.3s;
+}
 
 .cyber-card::before {
   content: '';
@@ -626,13 +658,23 @@ body {
   transition: opacity 0.3s ease;
 }
 
+/* Hover effect - subtle, no crazy movement */
 .cyber-card:hover {
-  transform: translateY(-8px) scale(1.02);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 32px rgba(57, 255, 20, 0.15);
+}
+
+/* Static glitch on hover - each card gets different glitch pattern */
+.cyber-card:nth-child(odd):hover {
+  animation: static-glitch-1 var(--glitch-duration) var(--glitch-delay) infinite;
+}
+
+.cyber-card:nth-child(even):hover {
+  animation: static-glitch-2 var(--glitch-duration) var(--glitch-delay) infinite;
 }
 
 .cyber-card:hover::after {
   opacity: 1;
-  animation: rainbow-border 2s linear infinite;
 }
 
 .cyber-card.equilex {
