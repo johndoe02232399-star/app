@@ -490,7 +490,9 @@ body {
   margin-bottom: 1.5rem;
   position: relative;
   clip-path: polygon(2% 0, 98% 0, 100% 50%, 98% 100%, 2% 100%, 0 50%);
-  animation: bounce-in 0.6s ease;
+  /* Simple entrance, no looping animation */
+  animation: entrance-fade 0.5s ease forwards;
+  opacity: 0;
 }
 
 .xp-header {
