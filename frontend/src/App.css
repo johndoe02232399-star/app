@@ -327,18 +327,20 @@ body {
   animation: screen-shake 0.5s ease;
 }
 
-/* Scan line effect */
+/* Scan line effect - VERY slow, barely noticeable */
 .dashboard-wrapper::before {
   content: '';
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, transparent, var(--toxic-green), var(--canary-yellow), var(--candy-apple-red), transparent);
-  animation: scan-line 3s linear infinite;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--toxic-green), transparent);
+  animation: slow-scan 12s linear infinite;
+  animation-delay: 5s; /* Don't start immediately */
   z-index: 1000;
   pointer-events: none;
+  opacity: 0.4;
 }
 
 /* Noise texture */
